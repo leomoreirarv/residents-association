@@ -23,6 +23,6 @@ EXPOSE 8000
 HEALTHCHECK --interval=10s --timeout=3s --start-period=10s --retries=5 \
   CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/openapi.json', timeout=2)"
 
-# Inside a container, listen on 0.0.0.0 (not 127.0.0.1), or nothing can reach the API.
+# app.serve listens on all addresses, IPv4 and IPv6 (not 127.0.0.1), or nothing can reach the API.
 # ANTHROPIC_API_KEY comes from the environment at run time. It is never stored in the image.
-CMD ["uvicorn", "app.main:create", "--factory", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["python", "-m", "app.serve"]

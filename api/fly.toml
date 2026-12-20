@@ -1,0 +1,25 @@
+# Fly app for the API. It has no public address: only the SPA app can call it,
+# through Fly's private network (<app name>.internal).
+# The app name must be unique on Fly. If "ra-tickets-api" is taken, change it here
+# and in spa/fly.toml (API_UPSTREAM).
+app = "ra-tickets-api"
+primary_region = "lhr"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  LOG_LEVEL = "INFO"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"
+
+[checks]
+  [checks.api]
+    type = "http"
+    port = 8000
+    path = "/openapi.json"
+    interval = "15s"
+    timeout = "3s"
+    grace_period = "15s"
