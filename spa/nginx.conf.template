@@ -1,0 +1,57 @@
+# This file is a template. The nginx image replaces ${API_UPSTREAM} when the container starts.
+# Other $names (like $host) are nginx variables and stay as they are.
+
+# Limit how often one client can send tickets. Each ticket costs a model call.
+# On Fly, the real client address is in the Fly-Client-IP header.
+map $http_fly_client_ip $client_key {
+    default $http_fly_client_ip;
+    ""      $remote_addr;
+}
+limit_req_zone $client_key zone=ticket:1m rate=6r/m;
+limit_req_status 429;
+
+server {
+    listen 80;
+    root /usr/share/nginx/html;
+    index index.html;
+
+    # These two files are written at start by docker-entrypoint.d/15-auth-and-dns.sh.
+    # If the script fails, the files are missing and nginx does not start. That is on purpose.
+    include /etc/nginx/dns.conf;
+    include /etc/nginx/auth.conf;
+
+    gzip on;
+    gzip_types text/css application/javascript application/json image/svg+xml;
+
+    # Health check for Fly. No password, no data.
+    location = /healthz {
+        auth_basic off;
+        access_log off;
+        default_type text/plain;
+        return 200 "ok\n";
+    }
+
+    # The API. API_UPSTREAM is http://api:8000 in docker compose
+    # and http://<fly-api-app>.internal:8000 on Fly.
+    # The name is looked up at request time, so nginx can start before the API.
+    # The browser calls the same address as the page, so it needs no CORS setup.
+    location = /ticket {
+        limit_req zone=ticket burst=5 nodelay;
+        set $api_upstream ${API_UPSTREAM};
+        proxy_pass $api_upstream;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_read_timeout 60s;
+    }
+
+    # Vite puts a hash in these file names, so the browser can keep them for a long time.
+    location /assets/ {
+        expires 1y;
+        add_header Cache-Control "public, immutable";
+    }
+
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+}

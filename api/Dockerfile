@@ -1,7 +1,9 @@
 FROM python:3.12-slim
 
+# HOST is 0.0.0.0 in docker compose. On Fly it is "::", because Fly's private network uses IPv6.
 ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1
+    PYTHONUNBUFFERED=1 \
+    HOST=0.0.0.0
 
 WORKDIR /code
 
@@ -25,4 +27,4 @@ HEALTHCHECK --interval=10s --timeout=3s --start-period=10s --retries=5 \
 
 # Inside a container, listen on 0.0.0.0 (not 127.0.0.1), or nothing can reach the API.
 # ANTHROPIC_API_KEY comes from the environment at run time. It is never stored in the image.
-CMD ["uvicorn", "app.main:create", "--factory", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["sh", "-c", "exec uvicorn app.main:create --factory --host ${HOST} --port 8000"]

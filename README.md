@@ -52,3 +52,49 @@ How it works:
 - Compose starts the SPA only after the API passes its health check.
 
 Docker is optional. The quick start above still works without it.
+
+## Deploy to Fly.io
+
+Two Fly apps: the API (private, no public address) and the SPA (public, with a password).
+nginx in the SPA app asks for the password and forwards `POST /ticket` to the API over Fly's private network. The browser needs no CORS setup.
+
+```bash
+brew install flyctl
+fly auth login
+```
+
+App names are unique on Fly. If `ra-tickets-api` or `ra-tickets-spa` is taken, change the names in `api/fly.toml`, `spa/fly.toml` and `API_UPSTREAM` in `spa/fly.toml`.
+
+**1. The API**
+
+```bash
+cd api
+fly apps create ra-tickets-api
+fly secrets set ANTHROPIC_API_KEY=your-key-here --app ra-tickets-api
+fly deploy --ha=false
+```
+
+**2. The SPA**
+
+Make a password hash. The command asks you to type the password:
+
+```bash
+openssl passwd -apr1
+```
+
+```bash
+cd ../spa
+fly apps create ra-tickets-spa
+fly secrets set BASIC_AUTH_HASH='paste-the-hash-here' --app ra-tickets-spa
+fly deploy --ha=false
+```
+
+The user name is `committee` (see `BASIC_AUTH_USER` in `spa/fly.toml`). Open the address that `fly deploy` prints.
+
+**Notes**
+
+- The SPA container does not start without a password. `DISABLE_AUTH=1` turns the check off. docker compose sets it for local use only. Never set it on Fly.
+- nginx allows 6 tickets per minute for each client, because every ticket costs a model call.
+- The SPA machine stops when nobody uses it. The first request starts it again and takes a few seconds. The API machine stays on.
+- Fly bills for what you use. Check the billing page and set a spending alert. Also set a spending limit in your Anthropic account.
+
