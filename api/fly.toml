@@ -9,8 +9,6 @@ primary_region = "lhr"
   dockerfile = "Dockerfile"
 
 [env]
-  # Fly's private network uses IPv6, so the API must listen on "::".
-  HOST = "::"
   LOG_LEVEL = "INFO"
 
 [[vm]]
