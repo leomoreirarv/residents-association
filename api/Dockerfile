@@ -9,10 +9,12 @@ WORKDIR /code
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY app ./app
-
-# Do not run as root.
+# Do not run as root. Create the user first, so the files can belong to it.
 RUN useradd --create-home --uid 1000 appuser
+
+# --chown makes the files readable by appuser, whatever the file mode is on your Mac.
+COPY --chown=appuser:appuser app ./app
+
 USER appuser
 
 EXPOSE 8000
