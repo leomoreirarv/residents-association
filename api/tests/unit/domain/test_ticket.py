@@ -4,6 +4,7 @@ from app.domain.errors import InvalidClassification
 from app.domain.ticket import (
     REPLY_MAX_LENGTH,
     SUMMARY_MAX_LENGTH,
+    CardType,
     Priority,
     Responsible,
     Sentiment,
@@ -17,6 +18,7 @@ def make(**overrides):
         "summary": "Water leak in the car park.",
         "responsible": Responsible.CHAIR_PERSON,
         "sentiment": Sentiment.LOW,
+        "card_type": CardType.COMPLAINT,
         "reply": "I am sorry to hear about this experience.",
     }
     values.update(overrides)
@@ -35,6 +37,10 @@ def test_sentiment_values():
     assert [s.value for s in Sentiment] == ["low", "normal", "high"]
 
 
+def test_card_type_values():
+    assert [c.value for c in CardType] == ["urgent", "question", "complaint", "general"]
+
+
 def test_valid_classification_keeps_its_values():
     result = make()
 
@@ -42,6 +48,7 @@ def test_valid_classification_keeps_its_values():
     assert result.summary == "Water leak in the car park."
     assert result.responsible is Responsible.CHAIR_PERSON
     assert result.sentiment is Sentiment.LOW
+    assert result.card_type is CardType.COMPLAINT
     assert result.reply == "I am sorry to hear about this experience."
 
 
