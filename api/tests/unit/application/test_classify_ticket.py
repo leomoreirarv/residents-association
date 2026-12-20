@@ -2,7 +2,7 @@ import pytest
 
 from app.application.classify_ticket import ClassifyTicket
 from app.domain.errors import ClassificationFailed, InvalidTicketText
-from app.domain.ticket import Priority, Responsible, Sentiment, TicketClassification
+from app.domain.ticket import CardType, Priority, Responsible, Sentiment, TicketClassification
 
 
 class FakeClassifier:
@@ -26,6 +26,7 @@ def a_classification():
         summary="Bench in the garden is broken.",
         responsible=Responsible.SECRETARY,
         sentiment=Sentiment.NORMAL,
+        card_type=CardType.GENERAL,
         reply="Thank you for your message.",
     )
 

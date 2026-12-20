@@ -1,0 +1,21 @@
+# Start everything:  docker compose up --build
+# Open the app:      http://localhost:8080
+# API docs:          http://localhost:8001/docs
+services:
+  api:
+    build: ./api
+    # Needs api/.env with ANTHROPIC_API_KEY. The file is not copied into the image.
+    env_file: ./api/.env
+    ports:
+      # Only for debugging from your Mac. The SPA reaches the API inside the Docker network.
+      - "127.0.0.1:8001:8000"
+    restart: unless-stopped
+
+  spa:
+    build: ./spa
+    ports:
+      - "8080:80"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped

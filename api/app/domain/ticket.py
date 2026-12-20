@@ -27,12 +27,22 @@ class Sentiment(StrEnum):
     HIGH = "high"
 
 
+class CardType(StrEnum):
+    """Which card the UI shows. The model picks one value from this fixed menu."""
+
+    URGENT = "urgent"
+    QUESTION = "question"
+    COMPLAINT = "complaint"
+    GENERAL = "general"
+
+
 @dataclass(frozen=True)
 class TicketClassification:
     priority: Priority
     summary: str
     responsible: Responsible
     sentiment: Sentiment
+    card_type: CardType
     reply: str
 
     def __post_init__(self) -> None:

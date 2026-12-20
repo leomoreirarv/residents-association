@@ -9,7 +9,13 @@ from app.adapters.llm.langchain_classifier import (
     build_ticket_chain,
 )
 from app.domain.errors import ClassificationFailed
-from app.domain.ticket import Priority, Responsible, Sentiment, TicketClassification
+from app.domain.ticket import (
+    CardType,
+    Priority,
+    Responsible,
+    Sentiment,
+    TicketClassification,
+)
 
 
 def llm_output(**overrides) -> LLMTicketOutput:
@@ -18,6 +24,7 @@ def llm_output(**overrides) -> LLMTicketOutput:
         "summary": "Short summary.",
         "responsible": Responsible.SECRETARY,
         "sentiment": Sentiment.NORMAL,
+        "card_type": CardType.GENERAL,
         "reply": "Thank you for your message.",
     }
     values.update(overrides)
@@ -42,6 +49,7 @@ def test_maps_llm_output_to_domain_classification():
             summary="Lift is out of order.",
             responsible=Responsible.CHAIR_PERSON,
             sentiment=Sentiment.LOW,
+            card_type=CardType.URGENT,
             reply="I am sorry to hear about this experience.",
         )
     )
@@ -53,6 +61,7 @@ def test_maps_llm_output_to_domain_classification():
         summary="Lift is out of order.",
         responsible=Responsible.CHAIR_PERSON,
         sentiment=Sentiment.LOW,
+        card_type=CardType.URGENT,
         reply="I am sorry to hear about this experience.",
     )
 
@@ -128,6 +137,8 @@ def test_chain_builds_a_prompt_with_the_ticket_and_asks_for_structured_output():
     assert "300" in joined
     assert "500" in joined
     for word in ("chair_person", "treasurer", "secretary", "high", "medium", "low", "normal"):
+        assert word in joined
+    for word in ("card_type", "urgent", "question", "complaint", "general"):
         assert word in joined
 
 

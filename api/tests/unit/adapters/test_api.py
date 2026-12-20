@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 from app.adapters.api.app import create_app
 from app.application.classify_ticket import ClassifyTicket
 from app.domain.errors import ClassificationFailed
-from app.domain.ticket import Priority, Responsible, Sentiment, TicketClassification
+from app.domain.ticket import CardType, Priority, Responsible, Sentiment, TicketClassification
 
 
 class StubClassifier:
@@ -27,6 +27,7 @@ def classification():
         summary="Water leak in the car park.",
         responsible=Responsible.CHAIR_PERSON,
         sentiment=Sentiment.LOW,
+        card_type=CardType.COMPLAINT,
         reply="I am sorry to hear about this experience.",
     )
 
@@ -46,6 +47,7 @@ def test_post_ticket_returns_the_classification(classification):
         "ticket_summary": "Water leak in the car park.",
         "ticket_responsible": "chair_person",
         "ticket_sentiment": "low",
+        "ticket_card_type": "complaint",
         "ticket_reply": "I am sorry to hear about this experience.",
     }
 

@@ -43,6 +43,7 @@ def create_app(use_case: ClassifyTicket) -> FastAPI:
             ticket_summary=result.summary,
             ticket_responsible=result.responsible,
             ticket_sentiment=result.sentiment,
+            ticket_card_type=result.card_type,
             ticket_reply=result.reply,
         )
 

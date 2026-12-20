@@ -1,4 +1,4 @@
-import type { Priority, Responsible, Sentiment, TicketResult } from "../types";
+import type { CardType, Priority, Responsible, Sentiment, TicketResult } from "../types";
 
 export type ErrorKind = "invalid" | "unavailable" | "network" | "unknown";
 
@@ -27,6 +27,7 @@ interface Options {
 const PRIORITIES: Priority[] = ["high", "medium", "low"];
 const RESPONSIBLES: Responsible[] = ["chair_person", "treasurer", "secretary"];
 const SENTIMENTS: Sentiment[] = ["low", "normal", "high"];
+const CARD_TYPES: CardType[] = ["urgent", "question", "complaint", "general"];
 
 function kindForStatus(status: number): ErrorKind {
   if (status === 422) return "invalid";
@@ -44,6 +45,7 @@ function toResult(body: unknown): TicketResult {
   const priority = oneOf(data.ticket_priority, PRIORITIES);
   const responsible = oneOf(data.ticket_responsible, RESPONSIBLES);
   const sentiment = oneOf(data.ticket_sentiment, SENTIMENTS);
+  const cardType = oneOf(data.ticket_card_type, CARD_TYPES);
   const summary = data.ticket_summary;
   const reply = data.ticket_reply;
 
@@ -51,12 +53,13 @@ function toResult(body: unknown): TicketResult {
     !priority ||
     !responsible ||
     !sentiment ||
+    !cardType ||
     typeof summary !== "string" ||
     typeof reply !== "string"
   ) {
     throw new TicketApiError("unknown", "The API returned an unexpected response.");
   }
-  return { priority, summary, responsible, sentiment, reply };
+  return { priority, summary, responsible, sentiment, cardType, reply };
 }
 
 export function createTicketClient({ baseUrl = "", fetchFn }: Options = {}): TicketClient {

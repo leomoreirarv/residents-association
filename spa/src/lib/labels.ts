@@ -1,4 +1,4 @@
-import type { Priority, Responsible, Sentiment } from "../types";
+import type { CardType, Priority, Responsible, Sentiment } from "../types";
 
 const priorities: Record<Priority, string> = {
   high: "High priority",
@@ -18,6 +18,14 @@ const responsibles: Record<Responsible, string> = {
   secretary: "Secretary",
 };
 
+const cardTypes: Record<CardType, string> = {
+  urgent: "Urgent",
+  question: "Question",
+  complaint: "Complaint",
+  general: "General",
+};
+
 export const priorityLabel = (value: Priority): string => priorities[value];
 export const sentimentLabel = (value: Sentiment): string => sentiments[value];
 export const responsibleLabel = (value: Responsible): string => responsibles[value];
+export const cardTypeLabel = (value: CardType): string => cardTypes[value];

@@ -10,6 +10,7 @@ from app.domain.errors import ClassificationFailed, InvalidClassification
 from app.domain.ticket import (
     REPLY_MAX_LENGTH,
     SUMMARY_MAX_LENGTH,
+    CardType,
     Priority,
     Responsible,
     Sentiment,
@@ -29,6 +30,12 @@ or "secretary" (documents, meetings, general questions, communication).
 - sentiment: the tone of the resident. "low" is negative (complaint, bad experience, \
 frustration), "normal" is neutral (a question or a plain report), \
 "high" is positive (thanks, praise, good news).
+- card_type: the card the app shows for this ticket. Pick exactly one. \
+"urgent" (safety risk or damage that needs action now), \
+"question" (the resident asks for information or help), \
+"complaint" (the resident is unhappy about something), \
+or "general" (thanks, notices, plain reports, anything else). \
+If more than one fits, use the first one in this list.
 - reply: a short, polite, generic message to the resident, at most {REPLY_MAX_LENGTH} \
 characters, in English. Match the sentiment:
   - low: show empathy, for example "I am sorry to hear about this experience."
@@ -46,6 +53,7 @@ class LLMTicketOutput(BaseModel):
     summary: str = Field(description=f"Summary, at most {SUMMARY_MAX_LENGTH} characters.")
     responsible: Responsible
     sentiment: Sentiment
+    card_type: CardType
     reply: str = Field(description=f"Generic reply, at most {REPLY_MAX_LENGTH} characters.")
 
 
@@ -78,6 +86,7 @@ class LangChainTicketClassifier:
                 summary=output.summary,
                 responsible=output.responsible,
                 sentiment=output.sentiment,
+                card_type=output.card_type,
                 reply=output.reply,
             )
         except InvalidClassification as error:
@@ -90,11 +99,12 @@ class LangChainTicketClassifier:
         elapsed_ms = round((time.perf_counter() - started) * 1000)
         logger.info(
             "Ticket classified in %d ms (priority=%s, responsible=%s, sentiment=%s, "
-            "summary_length=%d, reply_length=%d)",
+            "card_type=%s, summary_length=%d, reply_length=%d)",
             elapsed_ms,
             result.priority,
             result.responsible,
             result.sentiment,
+            result.card_type,
             len(result.summary),
             len(result.reply),
         )

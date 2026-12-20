@@ -6,6 +6,7 @@ const wireResponse = {
   ticket_summary: "Water leak in the car park.",
   ticket_responsible: "chair_person",
   ticket_sentiment: "low",
+  ticket_card_type: "complaint",
   ticket_reply: "I am sorry to hear about this experience.",
 };
 
@@ -48,6 +49,7 @@ describe("ticket client", () => {
       summary: "Water leak in the car park.",
       responsible: "chair_person",
       sentiment: "low",
+      cardType: "complaint",
       reply: "I am sorry to hear about this experience.",
     });
   });
@@ -77,6 +79,31 @@ describe("ticket client", () => {
 
     expect(error).toBeInstanceOf(TicketApiError);
     expect((error as TicketApiError).kind).toBe("network");
+  });
+
+  it("rejects a card type that is not on the menu", async () => {
+    const fetchFn = vi
+      .fn()
+      .mockResolvedValue(jsonResponse({ ...wireResponse, ticket_card_type: "banner" }));
+
+    const error = await createTicketClient({ fetchFn })
+      .classify("Hi")
+      .catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(TicketApiError);
+    expect((error as TicketApiError).kind).toBe("unknown");
+  });
+
+  it("rejects a response without a card type", async () => {
+    const { ticket_card_type: _removed, ...withoutCardType } = wireResponse;
+    const fetchFn = vi.fn().mockResolvedValue(jsonResponse(withoutCardType));
+
+    const error = await createTicketClient({ fetchFn })
+      .classify("Hi")
+      .catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(TicketApiError);
+    expect((error as TicketApiError).kind).toBe("unknown");
   });
 
   it("rejects a 200 response with an unexpected shape", async () => {

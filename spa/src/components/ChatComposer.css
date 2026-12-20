@@ -1,48 +1,3 @@
-<script setup lang="ts">
-import { computed, ref } from "vue";
-
-const props = defineProps<{ disabled?: boolean }>();
-const emit = defineEmits<{ send: [text: string] }>();
-
-const text = ref("");
-const canSend = computed(() => !props.disabled && text.value.trim().length > 0);
-
-function submit(): void {
-  if (!canSend.value) return;
-  emit("send", text.value.trim());
-  text.value = "";
-}
-
-function onKeydown(event: KeyboardEvent): void {
-  // Enter sends. Shift+Enter adds a new line. Ignore Enter while an IME is composing.
-  if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
-    event.preventDefault();
-    submit();
-  }
-}
-</script>
-
-<template>
-  <div class="composer">
-    <textarea
-      v-model="text"
-      class="composer__input"
-      aria-label="Your message"
-      placeholder="Write a message to the Residents Association..."
-      rows="4"
-      :disabled="disabled"
-      @keydown="onKeydown"
-    />
-    <div class="composer__footer">
-      <span class="composer__hint">Enter to send · Shift+Enter for a new line</span>
-      <button type="button" class="composer__send" :disabled="!canSend" @click="submit">
-        Send
-      </button>
-    </div>
-  </div>
-</template>
-
-<style scoped>
 .composer {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -108,4 +63,3 @@ function onKeydown(event: KeyboardEvent): void {
   opacity: 0.35;
   cursor: not-allowed;
 }
-</style>

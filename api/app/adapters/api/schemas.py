@@ -1,6 +1,6 @@
 from pydantic import BaseModel, Field, field_validator
 
-from app.domain.ticket import Priority, Responsible, Sentiment
+from app.domain.ticket import CardType, Priority, Responsible, Sentiment
 
 
 class TicketRequest(BaseModel):
@@ -19,4 +19,5 @@ class TicketResponse(BaseModel):
     ticket_summary: str
     ticket_responsible: Responsible
     ticket_sentiment: Sentiment
+    ticket_card_type: CardType
     ticket_reply: str

@@ -1,0 +1,41 @@
+.app {
+  display: grid;
+  gap: 24px;
+  width: min(720px, 100%);
+  margin: 0 auto;
+  padding: 48px 20px 64px;
+}
+.app__header {
+  display: grid;
+  gap: 8px;
+}
+.app__title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  font-size: 1.6rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.app__logo {
+  width: 14px;
+  height: 14px;
+  border-radius: 5px;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  box-shadow: 0 0 18px var(--accent-ring);
+}
+.app__subtitle {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.app__exchanges {
+  display: grid;
+  gap: 22px;
+}
+.app__empty {
+  margin: 8px 0 0;
+  color: var(--muted);
+  text-align: center;
+}

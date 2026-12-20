@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { priorityLabel, responsibleLabel, sentimentLabel } from "../../src/lib/labels";
+import { cardTypeLabel, priorityLabel, responsibleLabel, sentimentLabel } from "../../src/lib/labels";
 
 describe("labels", () => {
   it("names the priorities", () => {
@@ -18,5 +18,12 @@ describe("labels", () => {
     expect(responsibleLabel("chair_person")).toBe("Chair person");
     expect(responsibleLabel("treasurer")).toBe("Treasurer");
     expect(responsibleLabel("secretary")).toBe("Secretary");
+  });
+
+  it("names the card types", () => {
+    expect(cardTypeLabel("urgent")).toBe("Urgent");
+    expect(cardTypeLabel("question")).toBe("Question");
+    expect(cardTypeLabel("complaint")).toBe("Complaint");
+    expect(cardTypeLabel("general")).toBe("General");
   });
 });
