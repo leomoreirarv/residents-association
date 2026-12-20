@@ -1,0 +1,99 @@
+.card {
+  --card-accent: var(--muted);
+  --card-line: var(--border);
+  padding: 2px 0 0 12px;
+  border-left: 3px solid var(--card-accent);
+}
+.card[data-card-type="urgent"] {
+  --card-accent: #ff6b6b;
+}
+.card[data-card-type="question"] {
+  --card-accent: var(--accent);
+}
+.card[data-card-type="complaint"] {
+  --card-accent: #f5b84b;
+}
+.card[data-card-type="general"] {
+  --card-accent: #5ee0b0;
+}
+.card[data-card-type="fallback"] {
+  border-left-style: dashed;
+}
+.card p {
+  margin: 0;
+}
+.card__title {
+  margin: 0 0 6px;
+  color: var(--card-accent);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.card__reply {
+  font-size: 1.05rem;
+  line-height: 1.55;
+}
+.card__summary {
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+.card__summary-label {
+  margin-right: 6px;
+  color: var(--text);
+  font-weight: 600;
+}
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.badge {
+  border: 1px solid var(--badge-line, var(--border));
+  background: var(--badge-bg, transparent);
+  color: var(--badge-text, var(--muted));
+  border-radius: 999px;
+  padding: 3px 12px;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+.badge[data-priority="high"] {
+  --badge-text: #ff8a8a;
+  --badge-bg: rgba(255, 107, 107, 0.12);
+  --badge-line: rgba(255, 107, 107, 0.35);
+}
+.badge[data-priority="medium"] {
+  --badge-text: #f5c05a;
+  --badge-bg: rgba(245, 184, 75, 0.12);
+  --badge-line: rgba(245, 184, 75, 0.35);
+}
+.badge[data-priority="low"] {
+  --badge-text: #5fe08f;
+  --badge-bg: rgba(74, 222, 128, 0.12);
+  --badge-line: rgba(74, 222, 128, 0.35);
+}
+.badge[data-sentiment="low"] {
+  --badge-text: #f4a3b5;
+  --badge-bg: rgba(240, 143, 160, 0.12);
+  --badge-line: rgba(240, 143, 160, 0.35);
+}
+.badge[data-sentiment="normal"] {
+  --badge-text: #b4bdd4;
+  --badge-bg: rgba(154, 164, 189, 0.12);
+  --badge-line: rgba(154, 164, 189, 0.3);
+}
+.badge[data-sentiment="high"] {
+  --badge-text: #62e6b8;
+  --badge-bg: rgba(94, 224, 176, 0.12);
+  --badge-line: rgba(94, 224, 176, 0.35);
+}
+.badge[data-responsible] {
+  --badge-text: #a9b4ff;
+  --badge-bg: var(--accent-soft);
+  --badge-line: var(--accent-line);
+}

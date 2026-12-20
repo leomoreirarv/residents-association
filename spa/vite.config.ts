@@ -1,4 +1,4 @@
-import vue from "@vitejs/plugin-vue";
+import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 
 // In development, the SPA calls "/ticket" on its own address and Vite forwards it
@@ -6,7 +6,7 @@ import { defineConfig } from "vitest/config";
 const apiTarget = process.env.API_PROXY_TARGET ?? "http://127.0.0.1:8001";
 
 export default defineConfig({
-  plugins: [vue()],
+  plugins: [react()],
   server: {
     proxy: {
       "/ticket": { target: apiTarget, changeOrigin: true },
@@ -14,6 +14,8 @@ export default defineConfig({
   },
   test: {
     environment: "jsdom",
-    include: ["tests/**/*.test.ts"],
+    globals: true,
+    setupFiles: ["tests/setup.ts"],
+    include: ["tests/**/*.test.{ts,tsx}"],
   },
 });

@@ -1,6 +1,6 @@
 # RA Assistant (SPA)
 
-A small Vue 3 chat page for the RA ticket API. The user writes a message in the textarea and presses **Send** (or Enter). The reply, summary and labels appear underneath.
+A small React + TypeScript chat page for the RA ticket API. The user writes a message in the textarea and presses **Send** (or Enter). The answer appears underneath as a card. The card depends on the `ticket_card_type` the API returns: `urgent`, `question`, `complaint` or `general`. The reply, summary and labels are on every card.
 
 ## Run
 
@@ -39,14 +39,34 @@ npm run build        # type check + production build in dist/
 
 ```
 src/
-  types.ts                 Types the UI uses (TicketResult)
-  api/ticketClient.ts      Port (TicketClient) + HTTP adapter. Only place that knows the API format.
-  composables/useChat.ts   Chat state and rules. Depends on the TicketClient port only.
-  components/              ChatComposer (input), ChatExchange (one message and its answer)
-  lib/labels.ts            Text for priority, sentiment and responsible
-  App.vue                  Puts the pieces together. Gets the client from outside.
-  main.ts                  Composition root: builds the real client.
+  types.ts                    Types the UI uses (TicketResult, CardType)
+  api/ticketClient.ts         Port (TicketClient) + HTTP adapter. Only place that knows the API format.
+  hooks/useChat.ts            Chat state and rules (a React hook). Depends on the TicketClient port only.
+  components/                 ChatComposer (input), ChatExchange (one message and its answer)
+  components/cards/           One card for each card type, a fallback card, and the map (index.tsx)
+  lib/labels.ts               Text for priority, sentiment, responsible and card type
+  App.tsx                     Puts the pieces together. Gets the client from outside.
+  main.tsx                    Composition root: builds the real client.
 ```
+
+## Cards (the "generative UI" part)
+
+The model does not build UI. It returns a value, `ticket_card_type`, and the code picks a card from a fixed menu.
+This is a map from key to component, like a router where the model picks the route.
+
+```tsx
+// src/components/cards/index.tsx
+export const cardComponents = {
+  urgent: UrgentCard,
+  question: QuestionCard,
+  complaint: ComplaintCard,
+  general: GeneralCard,
+};
+```
+
+- The API client accepts only the four known values. Any other value is an "unexpected response" error.
+- `TicketCard` still falls back to `FallbackCard` if a value is not in the map. This protects the page if you add a type in the client but forget the card.
+- To add a card type: add it in `types.ts` and `api/ticketClient.ts`, make a card component, and add one line to the map.
 
 Every layer is tested with fakes. No test needs a running API.
 
