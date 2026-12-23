@@ -37,7 +37,8 @@ def a_classification():
 
 def use_case_for(classifier, store=None, daily_limit=100_000) -> ClassifyTicket:
     return ClassifyTicket(
-        classifier, TokenBudget(store or InMemoryUsageStore(), daily_limit=daily_limit)
+        classifier,
+        TokenBudget(store or InMemoryUsageStore(), daily_limit, daily_limit_per_user=daily_limit),
     )
 
 

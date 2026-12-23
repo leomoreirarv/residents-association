@@ -33,8 +33,14 @@ Open http://localhost:5173.
 Install Docker first. On a Mac: `brew install --cask docker-desktop`, then open the Docker app once and wait until it says it is running.
 
 ```bash
-cp api/.env.example api/.env     # only if you have no api/.env yet. Add your ANTHROPIC_API_KEY.
+cp api/.env.example api/.env     # only if you have no api/.env yet. Add ANTHROPIC_API_KEY and AUTH_SECRET.
 docker compose up --build
+```
+
+In a second terminal, add yourself. It asks for a password:
+
+```bash
+docker compose exec api ra accounts add ana --committee
 ```
 
 | Address | What |
@@ -48,7 +54,8 @@ How it works:
 
 - `api/Dockerfile` builds the Python service. The API key is read from `api/.env` when the container starts. It is not copied into the image.
 - `spa/Dockerfile` builds the React app with Node, then serves the files with nginx. Node is not in the final image.
-- nginx forwards `POST /ticket` to the API inside the Docker network, so the browser needs no CORS setup.
+- nginx forwards `/ticket`, `/login`, `/logout` and `/me` to the API inside the Docker network, so the browser needs no CORS setup.
+- The accounts and token counts are in the `usage-data` volume. `docker compose down` keeps it, `docker compose down -v` deletes it.
 - Compose starts the SPA only after the API passes its health check.
 
 Docker is optional. The quick start above still works without it.
@@ -56,7 +63,7 @@ Docker is optional. The quick start above still works without it.
 ## Deploy to Fly.io
 
 Two Fly apps: the API (private, no public address) and the SPA (public, with a password).
-nginx in the SPA app asks for the password and forwards `POST /ticket` to the API over Fly's private network. The browser needs no CORS setup.
+nginx in the SPA app asks for the shared password and forwards the API calls over Fly's private network. The browser needs no CORS setup. After the shared password, each person logs in with their own name.
 
 ```bash
 brew install flyctl
@@ -71,11 +78,20 @@ App names are unique on Fly. If `ra-tickets-api` or `ra-tickets-spa` is taken, c
 cd api
 fly apps create ra-tickets-api
 fly secrets set ANTHROPIC_API_KEY=your-key-here --app ra-tickets-api
+fly secrets set AUTH_SECRET="$(openssl rand -hex 32)" --app ra-tickets-api
 fly volumes create ra_data --region lhr --size 1 --app ra-tickets-api
 fly deploy --ha=false
 ```
 
-The volume is a small disk that keeps the token counts between deploys. Create it only once.
+`AUTH_SECRET` signs the login tokens. You never need to see it. The volume is a small disk that keeps the accounts and token counts between deploys. Create it only once.
+
+Add the first person. It asks for a password:
+
+```bash
+fly ssh console --app ra-tickets-api --pty -C "ra accounts add ana --committee"
+```
+
+Leave out `--committee` for a resident. `ra accounts list` and `ra accounts remove NAME` work the same way.
 
 **2. The SPA**
 
@@ -97,9 +113,9 @@ The user name is `committee` (see `BASIC_AUTH_USER` in `spa/fly.toml`). Open the
 **Notes**
 
 - The SPA container does not start without a password. `DISABLE_AUTH=1` turns the check off. docker compose sets it for local use only. Never set it on Fly.
-- The API stops calling the model after 130,000 tokens a day, about 100 normal tickets. Change it with `DAILY_TOKEN_LIMIT` in `api/fly.toml`, under `[env]`.
+- The API stops calling the model after 130,000 tokens a day for everybody, or 40,000 for one person (about 30 normal tickets). Change them with `DAILY_TOKEN_LIMIT` and `DAILY_TOKEN_LIMIT_PER_USER` in `api/fly.toml`, under `[env]`.
 - To see who used how many tokens in the last 7 days: `fly ssh console --app ra-tickets-api -C "ra usage_report"`. In Docker: `docker compose exec api ra usage_report`
-- nginx allows 6 tickets per minute for each client, because every ticket costs a model call.
+- nginx allows 6 tickets per minute for each client, because every ticket costs a model call. It allows 5 logins per minute, to slow down password guessing.
 - The SPA machine stops when nobody uses it. The first request starts it again and takes a few seconds. The API machine stays on.
 - Fly bills for what you use. Check the billing page and set a spending alert. Also set a spending limit in your Anthropic account.
 

@@ -55,6 +55,7 @@ describe("ticket client", () => {
   });
 
   it.each([
+    [401, "logged_out"],
     [422, "invalid"],
     [502, "unavailable"],
     [500, "unknown"],

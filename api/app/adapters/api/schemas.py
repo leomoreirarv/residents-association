@@ -1,6 +1,7 @@
 from pydantic import BaseModel, Field, field_validator
 
 from app.domain.ticket import CardType, Priority, Responsible, Sentiment
+from app.domain.user import Role
 
 
 class TicketRequest(BaseModel):
@@ -21,3 +22,13 @@ class TicketResponse(BaseModel):
     ticket_sentiment: Sentiment
     ticket_card_type: CardType
     ticket_reply: str
+
+
+class LoginRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=64)
+    password: str = Field(min_length=1, max_length=200)
+
+
+class UserResponse(BaseModel):
+    name: str
+    role: Role

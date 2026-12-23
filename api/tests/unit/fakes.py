@@ -15,3 +15,6 @@ class InMemoryUsageStore:
 
     def total(self, day: date) -> int:
         return sum(tokens for (d, _user), tokens in self.tokens.items() if d == day)
+
+    def total_for(self, day: date, user: str) -> int:
+        return self.tokens[day, user]

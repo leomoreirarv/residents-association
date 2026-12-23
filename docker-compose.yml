@@ -4,13 +4,16 @@
 services:
   api:
     build: ./api
-    # Needs api/.env with ANTHROPIC_API_KEY. The file is not copied into the image.
+    # Needs api/.env with ANTHROPIC_API_KEY and AUTH_SECRET. The file is not copied into the image.
     env_file: ./api/.env
+    environment:
+      # http://localhost is not HTTPS. On Fly this stays on.
+      COOKIE_SECURE: "false"
     ports:
       # Only for debugging from your Mac. The SPA reaches the API inside the Docker network.
       - "127.0.0.1:8001:8000"
     volumes:
-      # Keeps the token counts when the container is replaced.
+      # Keeps the accounts and token counts when the container is replaced.
       - usage-data:/data
     restart: unless-stopped
 

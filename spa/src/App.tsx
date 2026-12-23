@@ -7,10 +7,11 @@ import "./App.css";
 interface Props {
   /** The client comes from outside (see main.tsx), so tests can pass a fake one. */
   client: TicketClient;
+  onSessionEnded: () => void;
 }
 
-export default function App({ client }: Props) {
-  const { exchanges, isSending, send } = useChat(client);
+export default function App({ client, onSessionEnded }: Props) {
+  const { exchanges, isSending, send } = useChat(client, onSessionEnded);
 
   return (
     <main className="app">

@@ -1,9 +1,7 @@
-import sqlite3
-from collections.abc import Iterator
-from contextlib import closing, contextmanager
 from datetime import date
 from typing import NamedTuple
 
+from app.adapters.database import connect
 from app.domain.usage import TokenUsage
 
 SCHEMA = """
@@ -34,18 +32,11 @@ class SqliteUsageStore:
 
     def __init__(self, path: str) -> None:
         self._path = path
-        with self._connect() as db:
+        with connect(self._path) as db:
             db.execute(SCHEMA)
 
-    @contextmanager
-    def _connect(self) -> Iterator[sqlite3.Connection]:
-        # A new connection each time: FastAPI runs requests in different threads.
-        # The inner "with" commits, or rolls back on an error. closing() closes.
-        with closing(sqlite3.connect(self._path)) as db, db:
-            yield db
-
     def add(self, day: date, user: str, usage: TokenUsage) -> None:
-        with self._connect() as db:
+        with connect(self._path) as db:
             db.execute(
                 "INSERT INTO usage VALUES (?, ?, 1, ?, ?) "
                 "ON CONFLICT (day, user) DO UPDATE SET "
@@ -56,15 +47,23 @@ class SqliteUsageStore:
             )
 
     def total(self, day: date) -> int:
-        with self._connect() as db:
+        with connect(self._path) as db:
             row = db.execute(
                 "SELECT COALESCE(SUM(input_tokens + output_tokens), 0) FROM usage WHERE day = ?",
                 (day.isoformat(),),
             ).fetchone()
         return row[0]
 
+    def total_for(self, day: date, user: str) -> int:
+        with connect(self._path) as db:
+            row = db.execute(
+                "SELECT input_tokens + output_tokens FROM usage WHERE day = ? AND user = ?",
+                (day.isoformat(), user),
+            ).fetchone()
+        return row[0] if row else 0
+
     def since(self, day: date) -> list[DailyUsage]:
-        with self._connect() as db:
+        with connect(self._path) as db:
             rows = db.execute(
                 "SELECT day, user, tickets, input_tokens, output_tokens FROM usage "
                 "WHERE day >= ? ORDER BY day DESC, input_tokens + output_tokens DESC",

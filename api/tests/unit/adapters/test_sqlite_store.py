@@ -23,6 +23,8 @@ def test_adds_up_all_users_of_one_day(path):
 
     assert store.total(MONDAY) == 330
     assert store.total(date(2026, 1, 1)) == 0
+    assert store.total_for(MONDAY, "ben") == 220
+    assert store.total_for(MONDAY, "cleo") == 0
 
 
 def test_counts_survive_a_restart(path):

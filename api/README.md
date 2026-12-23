@@ -13,6 +13,7 @@ app/
                   TokenBudget stops model calls when the daily tokens are used up.
   adapters/
     llm/          LangChain + Anthropic. Implements the port.
+    auth/         Accounts (SQLite), password hashes (Argon2) and login tokens (JWT).
     usage/        SQLite. Remembers the tokens of each user and day.
     api/          FastAPI. Calls the use case.
   config.py       Settings from .env
@@ -28,14 +29,17 @@ To replace FastAPI, write a new adapter that calls `ClassifyTicket.execute`.
 ```bash
 python3.12 -m venv .venv && source .venv/bin/activate
 python -m pip install -r requirements-dev.txt
-cp .env.example .env        # then add your key
+cp .env.example .env        # then add your key and AUTH_SECRET
+python -m app.accounts add ana --committee
 uvicorn app.main:create --factory --reload --port 8001
 ```
 
 The SPA in `../spa` expects the API on port 8001. Use another port if you prefer, and set `API_PROXY_TARGET` for the SPA.
 
 ```bash
-curl -X POST localhost:8001/ticket -H "Content-Type: application/json" \
+curl -c cookies.txt localhost:8001/login -H "Content-Type: application/json" \
+  -d '{"name": "ana", "password": "your-password"}'
+curl -b cookies.txt localhost:8001/ticket -H "Content-Type: application/json" \
   -d '{"text": "Water is coming through the ceiling in the car park."}'
 ```
 
@@ -51,13 +55,28 @@ Response:
 }
 ```
 
-Errors: `422` for an empty, invalid or too long text (2000 characters), `429` when the daily token limit is reached, `502` if the model call fails.
+Errors: `401` without a valid login, `422` for an empty, invalid or too long text (2000 characters), `429` when the daily token limit is reached, `502` if the model call fails.
+
+## Login
+
+`POST /login` checks the password and sets a cookie with a signed token (JWT). It is valid for 8 hours. JavaScript cannot read the cookie. `POST /logout` removes it. `GET /me` returns the name and role.
+
+An endpoint is protected when it has a `CurrentUser` argument. That is the route guard: FastAPI runs it before the endpoint, and it answers `401`.
+
+Each account has a role, `resident` or `committee`. No endpoint uses the role yet. It is there for the committee dashboard.
+
+```bash
+python -m app.accounts add house12          # a resident. Again = new password
+python -m app.accounts add ana --committee
+python -m app.accounts list
+python -m app.accounts remove house12       # ends their session at once
+```
 
 ## Token limit and usage
 
-All tickets together can spend `DAILY_TOKEN_LIMIT` model tokens a day (130,000 by default, about 100 normal tickets). The day starts at 00:00 UTC. Each ticket reserves 3,000 tokens until its real cost is known, so the last few tickets of the day can be refused slightly early.
+All tickets together can spend `DAILY_TOKEN_LIMIT` model tokens a day (130,000 by default, about 100 normal tickets). One person can spend `DAILY_TOKEN_LIMIT_PER_USER` (40,000, about 30 tickets). The day starts at 00:00 UTC. Each ticket reserves 3,000 tokens until its real cost is known, so the last few tickets of the day can be refused slightly early.
 
-The counts are in a SQLite file (`DATABASE_PATH`). It holds user names and numbers, never ticket texts. The log shows a warning from 80% of the limit. To see the last 7 days:
+The counts are in a SQLite file (`DATABASE_PATH`). The usage table holds user names and numbers, never ticket texts. The log shows a warning from 80% of the limit. To see the last 7 days:
 
 ```bash
 python -m app.usage_report

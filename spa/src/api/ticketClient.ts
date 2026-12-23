@@ -3,6 +3,7 @@ import type { CardType, Priority, Responsible, Sentiment, TicketResult } from ".
 export type ErrorKind =
   | "invalid"
   | "unavailable"
+  | "logged_out"
   | "too_fast"
   | "daily_limit"
   | "network"
@@ -39,6 +40,7 @@ const SENTIMENTS: Sentiment[] = ["low", "normal", "high"];
 const CARD_TYPES: CardType[] = ["urgent", "question", "complaint", "general"];
 
 function kindForStatus(status: number): ErrorKind {
+  if (status === 401) return "logged_out";
   if (status === 422) return "invalid";
   if (status === 502) return "unavailable";
   return "unknown";

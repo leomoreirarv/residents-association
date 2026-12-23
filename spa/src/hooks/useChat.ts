@@ -13,6 +13,7 @@ export interface Exchange {
 const ERROR_MESSAGES: Record<ErrorKind, string> = {
   invalid: "Please write a message first.",
   unavailable: "The ticket could not be classified. Please try again.",
+  logged_out: "This message was not sent, because you were logged out.",
   too_fast: "You are sending messages too fast. Please wait a minute and try again.",
   daily_limit: "The daily limit is reached. Please try again tomorrow.",
   network: "Cannot reach the server. Check that the API is running.",
@@ -23,7 +24,7 @@ function messageFor(error: unknown): string {
   return ERROR_MESSAGES[error instanceof TicketApiError ? error.kind : "unknown"];
 }
 
-export function useChat(client: TicketClient) {
+export function useChat(client: TicketClient, onSessionEnded?: () => void) {
   const [exchanges, setExchanges] = useState<Exchange[]>([]); // newest first
   const [isSending, setIsSending] = useState(false);
   // A ref, not state: it must be right even when send is called twice in the same render.
@@ -47,12 +48,13 @@ export function useChat(client: TicketClient) {
         update({ status: "done", result });
       } catch (error) {
         update({ status: "error", error: messageFor(error) });
+        if (error instanceof TicketApiError && error.kind === "logged_out") onSessionEnded?.();
       } finally {
         sending.current = false;
         setIsSending(false);
       }
     },
-    [client],
+    [client, onSessionEnded],
   );
 
   return { exchanges, isSending, send };

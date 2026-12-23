@@ -11,7 +11,7 @@ primary_region = "lhr"
 [env]
   LOG_LEVEL = "INFO"
 
-# Keeps the token counts when the machine restarts or is deployed again.
+# Keeps the accounts and the token counts when the machine restarts or is deployed again.
 # Create it once, before the deploy: fly volumes create ra_data --region lhr --size 1
 [mounts]
   source = "ra_data"

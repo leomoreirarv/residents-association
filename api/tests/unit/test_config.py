@@ -4,6 +4,11 @@ from pydantic import ValidationError
 from app.config import Settings
 
 
+@pytest.fixture(autouse=True)
+def auth_settings(monkeypatch):
+    monkeypatch.setenv("AUTH_SECRET", "s" * 32)
+
+
 def test_reads_values_from_environment(monkeypatch):
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test")
     monkeypatch.setenv("ANTHROPIC_MODEL", "my-model")
@@ -46,3 +51,19 @@ def test_log_level_can_be_set_from_environment(monkeypatch):
     monkeypatch.setenv("LOG_LEVEL", "DEBUG")
 
     assert Settings(_env_file=None).log_level == "DEBUG"
+
+
+def test_missing_auth_secret_fails_fast(monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test")
+    monkeypatch.delenv("AUTH_SECRET")
+
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None)
+
+
+def test_short_secret_fails_fast(monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test")
+    monkeypatch.setenv("AUTH_SECRET", "short")
+
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None)

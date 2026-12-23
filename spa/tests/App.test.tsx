@@ -24,14 +24,14 @@ describe("App", () => {
   it("shows an empty state before the first message", () => {
     const client: TicketClient = { classify: vi.fn() };
 
-    render(<App client={client} />);
+    render(<App client={client} onSessionEnded={vi.fn()} />);
 
     expect(screen.getByText(/Write a message/)).toBeInTheDocument();
   });
 
   it("sends the message and shows the response underneath the form", async () => {
     const client: TicketClient = { classify: vi.fn().mockResolvedValue(result) };
-    const { container } = render(<App client={client} />);
+    const { container } = render(<App client={client} onSessionEnded={vi.fn()} />);
 
     await writeAndSend("The bench is broken");
 
@@ -49,7 +49,7 @@ describe("App", () => {
     const client: TicketClient = {
       classify: vi.fn().mockResolvedValue({ ...result, cardType: "urgent" }),
     };
-    render(<App client={client} />);
+    render(<App client={client} onSessionEnded={vi.fn()} />);
 
     await writeAndSend("Water everywhere");
 
@@ -58,7 +58,7 @@ describe("App", () => {
 
   it("shows an error when the API fails", async () => {
     const client: TicketClient = { classify: vi.fn().mockRejectedValue(new Error("boom")) };
-    render(<App client={client} />);
+    render(<App client={client} onSessionEnded={vi.fn()} />);
 
     await writeAndSend("Hello");
 
