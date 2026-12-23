@@ -10,8 +10,10 @@ Sentiment: `low` is negative, `normal` is neutral, `high` is positive.
 app/
   domain/         Pure rules: enums, TicketClassification, errors. No imports from other layers.
   application/    Use case (ClassifyTicket) and the port (TicketClassifier). Knows only the domain.
+                  TokenBudget stops model calls when the daily tokens are used up.
   adapters/
     llm/          LangChain + Anthropic. Implements the port.
+    usage/        SQLite. Remembers the tokens of each user and day.
     api/          FastAPI. Calls the use case.
   config.py       Settings from .env
   main.py         Composition root: the only place that builds the real objects.
@@ -49,7 +51,17 @@ Response:
 }
 ```
 
-Errors: `422` for an empty or invalid body, `502` if the model call fails.
+Errors: `422` for an empty, invalid or too long text (2000 characters), `429` when the daily token limit is reached, `502` if the model call fails.
+
+## Token limit and usage
+
+All tickets together can spend `DAILY_TOKEN_LIMIT` model tokens a day (130,000 by default, about 100 normal tickets). The day starts at 00:00 UTC. Each ticket reserves 3,000 tokens until its real cost is known, so the last few tickets of the day can be refused slightly early.
+
+The counts are in a SQLite file (`DATABASE_PATH`). It holds user names and numbers, never ticket texts. The log shows a warning from 80% of the limit. To see the last 7 days:
+
+```bash
+python -m app.usage_report
+```
 
 ## Test
 

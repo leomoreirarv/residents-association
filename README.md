@@ -71,8 +71,11 @@ App names are unique on Fly. If `ra-tickets-api` or `ra-tickets-spa` is taken, c
 cd api
 fly apps create ra-tickets-api
 fly secrets set ANTHROPIC_API_KEY=your-key-here --app ra-tickets-api
+fly volumes create ra_data --region lhr --size 1 --app ra-tickets-api
 fly deploy --ha=false
 ```
+
+The volume is a small disk that keeps the token counts between deploys. Create it only once.
 
 **2. The SPA**
 
@@ -94,6 +97,8 @@ The user name is `committee` (see `BASIC_AUTH_USER` in `spa/fly.toml`). Open the
 **Notes**
 
 - The SPA container does not start without a password. `DISABLE_AUTH=1` turns the check off. docker compose sets it for local use only. Never set it on Fly.
+- The API stops calling the model after 130,000 tokens a day, about 100 normal tickets. Change it with `DAILY_TOKEN_LIMIT` in `api/fly.toml`, under `[env]`.
+- To see who used how many tokens in the last 7 days: `fly ssh console --app ra-tickets-api -C "ra usage_report"`. In Docker: `docker compose exec api ra usage_report`
 - nginx allows 6 tickets per minute for each client, because every ticket costs a model call.
 - The SPA machine stops when nobody uses it. The first request starts it again and takes a few seconds. The API machine stays on.
 - Fly bills for what you use. Check the billing page and set a spending alert. Also set a spending limit in your Anthropic account.

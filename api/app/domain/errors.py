@@ -1,9 +1,12 @@
+from app.domain.usage import TokenUsage
+
+
 class DomainError(Exception):
     """Base class for all errors the app raises on purpose."""
 
 
 class InvalidTicketText(DomainError):
-    """The ticket text is empty or blank."""
+    """The ticket text is empty, blank or too long."""
 
 
 class InvalidClassification(DomainError):
@@ -11,4 +14,15 @@ class InvalidClassification(DomainError):
 
 
 class ClassificationFailed(DomainError):
-    """The classifier could not produce a valid classification."""
+    """The classifier could not produce a valid classification.
+
+    `usage` is what the model charged before it failed, so failed calls count too.
+    """
+
+    def __init__(self, message: str, usage: TokenUsage | None = None) -> None:
+        super().__init__(message)
+        self.usage = usage or TokenUsage()
+
+
+class DailyLimitReached(DomainError):
+    """The token budget for today is used up."""

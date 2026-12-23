@@ -2,10 +2,12 @@ import logging
 import time
 from typing import Any
 
+from langchain_core.callbacks import UsageMetadataCallbackHandler, get_usage_metadata_callback
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.runnables import Runnable
 from pydantic import BaseModel, Field
 
+from app.application.ports import ClassifierAnswer
 from app.domain.errors import ClassificationFailed, InvalidClassification
 from app.domain.ticket import (
     REPLY_MAX_LENGTH,
@@ -16,6 +18,7 @@ from app.domain.ticket import (
     Sentiment,
     TicketClassification,
 )
+from app.domain.usage import TokenUsage
 
 logger = logging.getLogger(__name__)
 
@@ -68,6 +71,15 @@ def build_ticket_chain(llm: Any) -> Runnable:
     return prompt | llm.with_structured_output(LLMTicketOutput, method="json_schema")
 
 
+def total_usage(callback: UsageMetadataCallbackHandler) -> TokenUsage:
+    """The callback groups tokens by model name. We only need the sum."""
+    per_model = callback.usage_metadata.values()
+    return TokenUsage(
+        input_tokens=sum(usage["input_tokens"] for usage in per_model),
+        output_tokens=sum(usage["output_tokens"] for usage in per_model),
+    )
+
+
 class LangChainTicketClassifier:
     """Adapter: implements the TicketClassifier port with a LangChain runnable.
 
@@ -77,24 +89,30 @@ class LangChainTicketClassifier:
     def __init__(self, chain: Runnable) -> None:
         self._chain = chain
 
-    def classify(self, text: str) -> TicketClassification:
+    def classify(self, text: str) -> ClassifierAnswer:
         started = time.perf_counter()
-        try:
-            output = self._chain.invoke({"ticket_text": text})
-            result = TicketClassification(
-                priority=output.priority,
-                summary=output.summary,
-                responsible=output.responsible,
-                sentiment=output.sentiment,
-                card_type=output.card_type,
-                reply=output.reply,
-            )
-        except InvalidClassification as error:
-            logger.exception("Model returned an invalid classification: %s", error)
-            raise ClassificationFailed("The model returned an invalid result.") from error
-        except Exception as error:
-            logger.exception("Model call failed (%s): %s", type(error).__name__, error)
-            raise ClassificationFailed("The model call failed.") from error
+        # The callback sees the tokens even when the answer turns out to be invalid.
+        with get_usage_metadata_callback() as callback:
+            try:
+                output = self._chain.invoke({"ticket_text": text})
+                result = TicketClassification(
+                    priority=output.priority,
+                    summary=output.summary,
+                    responsible=output.responsible,
+                    sentiment=output.sentiment,
+                    card_type=output.card_type,
+                    reply=output.reply,
+                )
+            except InvalidClassification as error:
+                logger.exception("Model returned an invalid classification: %s", error)
+                raise ClassificationFailed(
+                    "The model returned an invalid result.", usage=total_usage(callback)
+                ) from error
+            except Exception as error:
+                logger.exception("Model call failed (%s): %s", type(error).__name__, error)
+                raise ClassificationFailed(
+                    "The model call failed.", usage=total_usage(callback)
+                ) from error
 
         elapsed_ms = round((time.perf_counter() - started) * 1000)
         logger.info(
@@ -108,4 +126,4 @@ class LangChainTicketClassifier:
             len(result.summary),
             len(result.reply),
         )
-        return result
+        return ClassifierAnswer(result, total_usage(callback))

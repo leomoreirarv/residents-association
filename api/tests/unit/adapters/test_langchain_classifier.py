@@ -1,6 +1,8 @@
 import logging
 
 import pytest
+from langchain_core.language_models import GenericFakeChatModel
+from langchain_core.messages import AIMessage
 from langchain_core.runnables import RunnableLambda
 
 from app.adapters.llm.langchain_classifier import (
@@ -16,6 +18,7 @@ from app.domain.ticket import (
     Sentiment,
     TicketClassification,
 )
+from app.domain.usage import TokenUsage
 
 
 def llm_output(**overrides) -> LLMTicketOutput:
@@ -54,7 +57,7 @@ def test_maps_llm_output_to_domain_classification():
         )
     )
 
-    result = LangChainTicketClassifier(chain).classify("The lift is broken")
+    result = LangChainTicketClassifier(chain).classify("The lift is broken").classification
 
     assert result == TicketClassification(
         priority=Priority.HIGH,
@@ -199,3 +202,29 @@ def test_success_logs_duration_and_result_but_not_the_ticket_or_the_reply(caplog
     )
     assert not any("Private resident complaint" in m for m in messages)
     assert not any("great to hear" in m for m in messages)
+
+
+def chain_with_usage(output):
+    """A chain with a real (fake) chat model inside, so LangChain reports its tokens."""
+    message = AIMessage(
+        content="{}",
+        usage_metadata={"input_tokens": 900, "output_tokens": 120, "total_tokens": 1020},
+        response_metadata={"model_name": "m-1"},
+    )
+    model = GenericFakeChatModel(messages=iter([message]))
+    return RunnableLambda(lambda _inputs: "prompt") | model | RunnableLambda(lambda _m: output)
+
+
+def test_returns_the_tokens_the_model_reported():
+    answer = LangChainTicketClassifier(chain_with_usage(llm_output())).classify("Hi")
+
+    assert answer.usage == TokenUsage(input_tokens=900, output_tokens=120)
+
+
+def test_an_invalid_answer_still_reports_its_tokens():
+    chain = chain_with_usage(llm_output(summary="a" * 301))
+
+    with pytest.raises(ClassificationFailed) as failure:
+        LangChainTicketClassifier(chain).classify("Hi")
+
+    assert failure.value.usage == TokenUsage(input_tokens=900, output_tokens=120)
