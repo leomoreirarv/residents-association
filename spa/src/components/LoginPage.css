@@ -1,0 +1,30 @@
+.login {
+  display: grid;
+  gap: 16px;
+  width: min(360px, calc(100% - 40px));
+  margin: 18vh auto 0;
+  padding: 28px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+}
+.login__title {
+  margin: 0;
+  font-size: 1.3rem;
+}
+.login__notice,
+.login__error {
+  margin: 0;
+  line-height: 1.5;
+}
+.login__notice {
+  color: var(--muted);
+}
+.login__error {
+  color: #ff9b9b;
+}
+.login__button {
+  min-height: 44px;
+  /* Google's iframe is light. Without this, it gets white corners on a dark page. */
+  color-scheme: light;
+}

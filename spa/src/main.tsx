@@ -1,5 +1,6 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { renderGoogleButton } from "./api/googleButton";
 import { createTicketClient } from "./api/ticketClient";
 import { createAuthClient } from "./api/authClient";
 import App from "./App";
@@ -13,7 +14,7 @@ const auth = createAuthClient();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <AuthGate auth={auth}>
+    <AuthGate auth={auth} renderButton={renderGoogleButton}>
       {(onSessionEnded) => <App client={client} onSessionEnded={onSessionEnded} />}
     </AuthGate>
   </StrictMode>,

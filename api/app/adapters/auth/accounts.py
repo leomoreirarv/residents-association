@@ -1,64 +1,63 @@
-from threading import Semaphore
-
-from pwdlib import PasswordHash
-
+from app.adapters.auth.google import GoogleIdentity
 from app.adapters.database import connect
 from app.domain.user import Role, User
 
+# google_id is empty until the first login.
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS accounts (
-    name TEXT PRIMARY KEY,
+    email TEXT PRIMARY KEY,
     role TEXT NOT NULL,
-    password_hash TEXT NOT NULL
+    google_id TEXT UNIQUE
 )
 """
 
-# Argon2 is slow and uses about 64 MB for each check, on purpose, so guessing is expensive.
-# Two at a time keeps the small Fly machine from running out of memory.
-MAX_PARALLEL_CHECKS = 2
-
-password_hash = PasswordHash.recommended()
-
 
 class Accounts:
-    """Who can log in, in the same SQLite file as the usage. Only password hashes are saved."""
+    """The approved email addresses, in the same SQLite file as the usage."""
 
     def __init__(self, path: str) -> None:
         self._path = path
-        self._checks = Semaphore(MAX_PARALLEL_CHECKS)
-        # Checked when the name is unknown, so both cases take the same time
-        # and an attacker cannot find out which names exist.
-        self._dummy_hash = password_hash.hash("not a real password")
         with connect(path) as db:
             db.execute(SCHEMA)
 
-    def save(self, user: User, password: str) -> None:
-        """Adds the account, or replaces its role and password."""
+    def save(self, user: User) -> None:
+        """Approves the address, or changes its role."""
         with connect(self._path) as db:
             db.execute(
-                "INSERT OR REPLACE INTO accounts (name, role, password_hash) VALUES (?, ?, ?)",
-                (user.name, user.role, password_hash.hash(password)),
+                "INSERT INTO accounts (email, role) VALUES (?, ?) "
+                "ON CONFLICT (email) DO UPDATE SET role = excluded.role",
+                (user.email, user.role),
             )
 
-    def remove(self, name: str) -> bool:
+    def remove(self, email: str) -> bool:
         with connect(self._path) as db:
-            return db.execute("DELETE FROM accounts WHERE name = ?", (name,)).rowcount > 0
+            return db.execute("DELETE FROM accounts WHERE email = ?", (email,)).rowcount > 0
 
     def all(self) -> list[User]:
         with connect(self._path) as db:
-            rows = db.execute("SELECT name, role FROM accounts ORDER BY role, name").fetchall()
-        return [User(name, Role(role)) for name, role in rows]
+            rows = db.execute("SELECT email, role FROM accounts ORDER BY role, email").fetchall()
+        return [User(email, Role(role)) for email, role in rows]
 
-    def find(self, name: str) -> tuple[User, str] | None:
-        """The user and the password hash."""
+    def by_google_id(self, google_id: str) -> User | None:
         with connect(self._path) as db:
             row = db.execute(
-                "SELECT role, password_hash FROM accounts WHERE name = ?", (name,)
+                "SELECT email, role FROM accounts WHERE google_id = ?", (google_id,)
             ).fetchone()
-        return (User(name, Role(row[0])), row[1]) if row else None
+        return User(row[0], Role(row[1])) if row else None
 
-    def password_matches(self, name: str, password: str) -> bool:
-        account = self.find(name)
-        with self._checks:
-            matches = password_hash.verify(password, account[1] if account else self._dummy_hash)
-        return account is not None and matches
+    def log_in(self, identity: GoogleIdentity) -> User | None:
+        """Returns the user, or None when the address is not approved.
+
+        The first login ties the address to that Google account. If the address later
+        belongs to somebody else, they do not get in.
+        """
+        with connect(self._path) as db:
+            known = db.execute(
+                "SELECT 1 FROM accounts WHERE google_id = ?", (identity.google_id,)
+            ).fetchone()
+            if not known:
+                db.execute(
+                    "UPDATE accounts SET google_id = ? WHERE email = ? AND google_id IS NULL",
+                    (identity.google_id, identity.email),
+                )
+        return self.by_google_id(identity.google_id)

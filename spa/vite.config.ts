@@ -9,7 +9,7 @@ export default defineConfig({
   plugins: [react()],
   server: {
     proxy: Object.fromEntries(
-      ["/ticket", "/login", "/logout", "/me"].map((path) => [
+      ["/ticket", "/login", "/logout", "/me", "/config"].map((path) => [
         path,
         { target: apiTarget, changeOrigin: true },
       ]),

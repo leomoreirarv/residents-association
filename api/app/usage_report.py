@@ -12,11 +12,11 @@ from app.config import DEFAULT_DATABASE_PATH
 
 
 def format_report(rows: list[DailyUsage]) -> str:
-    lines = [f"{'day':<12}{'user':<20}{'tickets':>8}{'input':>10}{'output':>10}{'total':>10}"]
+    lines = [f"{'day':<12}{'user':<36}{'tickets':>8}{'input':>10}{'output':>10}{'total':>10}"]
     for row in rows:
         total = row.input_tokens + row.output_tokens
         lines.append(
-            f"{row.day:<12}{row.user:<20}{row.tickets:>8}"
+            f"{row.day:<12}{row.user:<36}{row.tickets:>8}"
             f"{row.input_tokens:>10}{row.output_tokens:>10}{total:>10}"
         )
     return "\n".join(lines) if rows else "No usage in the last 7 days."

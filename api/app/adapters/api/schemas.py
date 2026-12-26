@@ -25,10 +25,14 @@ class TicketResponse(BaseModel):
 
 
 class LoginRequest(BaseModel):
-    name: str = Field(min_length=1, max_length=64)
-    password: str = Field(min_length=1, max_length=200)
+    # The ID token from Google's button.
+    credential: str = Field(min_length=1, max_length=8192)
+
+
+class ConfigResponse(BaseModel):
+    google_client_id: str
 
 
 class UserResponse(BaseModel):
-    name: str
+    email: str
     role: Role

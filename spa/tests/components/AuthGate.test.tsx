@@ -3,10 +3,19 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { LoginError, type AuthClient, type User } from "../../src/api/authClient";
+import type { RenderGoogleButton } from "../../src/api/googleButton";
 import AuthGate from "../../src/components/AuthGate";
 
-const ana: User = { name: "ana", role: "resident" };
-const ben: User = { name: "ben", role: "resident" };
+const ana: User = { email: "ana@example.com", role: "resident" };
+const ben: User = { email: "ben@example.com", role: "resident" };
+
+/** Stands in for Google's button. A click logs in at once, like a real one after the popup. */
+const fakeButton: RenderGoogleButton = async (parent, clientId, onCredential) => {
+  const button = document.createElement("button");
+  button.textContent = "Sign in with Google";
+  button.onclick = () => onCredential(`token for ${clientId}`);
+  parent.replaceChildren(button);
+};
 
 /** Stands in for the app. The counter shows if its state was kept. */
 function FakeApp({ onSessionEnded }: { onSessionEnded: () => void }) {
@@ -19,21 +28,24 @@ function FakeApp({ onSessionEnded }: { onSessionEnded: () => void }) {
   );
 }
 
-function setup(overrides: Partial<AuthClient> = {}) {
+function setup(overrides: Partial<AuthClient> = {}, renderButton = fakeButton) {
   const auth: AuthClient = {
     me: vi.fn().mockResolvedValue(null),
+    googleClientId: vi.fn().mockResolvedValue("id-1"),
     logIn: vi.fn().mockResolvedValue(ana),
     logOut: vi.fn().mockResolvedValue(undefined),
     ...overrides,
   };
-  render(<AuthGate auth={auth}>{(end) => <FakeApp onSessionEnded={end} />}</AuthGate>);
+  render(
+    <AuthGate auth={auth} renderButton={renderButton}>
+      {(end) => <FakeApp onSessionEnded={end} />}
+    </AuthGate>,
+  );
   return { auth, user: userEvent.setup() };
 }
 
 async function logIn(user: ReturnType<typeof userEvent.setup>) {
-  await user.type(await screen.findByLabelText("Name"), "ana");
-  await user.type(screen.getByLabelText("Password"), "secret");
-  await user.click(screen.getByRole("button", { name: "Log in" }));
+  await user.click(await screen.findByRole("button", { name: "Sign in with Google" }));
 }
 
 describe("AuthGate", () => {
@@ -42,19 +54,20 @@ describe("AuthGate", () => {
 
     await logIn(user);
 
-    expect(auth.logIn).toHaveBeenCalledWith("ana", "secret");
+    expect(auth.logIn).toHaveBeenCalledWith("token for id-1");
     expect(await screen.findByRole("button", { name: "Count 0" })).toBeVisible();
-    expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
+    expect(screen.queryByText("Sign in with Google")).not.toBeInTheDocument();
   });
 
-  it("skips the form when the cookie is still valid", async () => {
+  it("skips the login page when the cookie is still valid", async () => {
     setup({ me: vi.fn().mockResolvedValue(ana) });
 
     expect(await screen.findByRole("button", { name: "Count 0" })).toBeVisible();
   });
 
   it.each([
-    [new LoginError("wrong"), "Wrong name or password."],
+    [new LoginError("refused"), "was not accepted"],
+    [new LoginError("not_approved"), "not on the list"],
     [new LoginError("too_many"), "Too many attempts"],
     [new Error("boom"), "Cannot log in right now"],
   ])("explains a failed login: %s", async (error, message) => {
@@ -63,8 +76,7 @@ describe("AuthGate", () => {
     await logIn(user);
 
     expect(await screen.findByRole("alert")).toHaveTextContent(message);
-    expect(screen.getByLabelText("Password")).toHaveValue("");
-    expect(screen.getByRole("button", { name: "Log in" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Sign in with Google" })).toBeVisible();
   });
 
   it("keeps the conversation when the same person logs in again", async () => {
@@ -92,12 +104,12 @@ describe("AuthGate", () => {
     expect(await screen.findByRole("button", { name: "Count 0" })).toBeVisible();
   });
 
-  it("goes back to the form after a log out", async () => {
+  it("goes back to the login page after a log out", async () => {
     const { user } = setup({ me: vi.fn().mockResolvedValue(ana) });
 
     await user.click(await screen.findByRole("button", { name: "Log out" }));
 
-    expect(await screen.findByLabelText("Password")).toBeVisible();
+    expect(await screen.findByRole("button", { name: "Sign in with Google" })).toBeVisible();
   });
 
   it("says so when the log out failed", async () => {
@@ -114,5 +126,11 @@ describe("AuthGate", () => {
     setup({ me: vi.fn().mockRejectedValue(new Error("x")) });
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Cannot reach the server");
+  });
+
+  it("says so when the Google button cannot be loaded", async () => {
+    setup({}, vi.fn().mockRejectedValue(new Error("blocked")));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("button could not be loaded");
   });
 });

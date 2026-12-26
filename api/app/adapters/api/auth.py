@@ -3,8 +3,9 @@ from typing import Annotated
 
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response
 
-from app.adapters.api.schemas import LoginRequest, UserResponse
-from app.adapters.auth.sessions import SESSION_LENGTH, Sessions
+from app.adapters.api.schemas import ConfigResponse, LoginRequest, UserResponse
+from app.adapters.auth.google import GoogleUnavailable
+from app.adapters.auth.sessions import SESSION_LENGTH, NotApproved, Sessions
 from app.domain.user import User
 
 logger = logging.getLogger(__name__)
@@ -24,17 +25,27 @@ def current_user(request: Request, ra_session: Annotated[str | None, Cookie()] =
 CurrentUser = Annotated[User, Depends(current_user)]
 
 
-def auth_router(sessions: Sessions, cookie_secure: bool) -> APIRouter:
+def auth_router(sessions: Sessions, google_client_id: str, cookie_secure: bool) -> APIRouter:
     router = APIRouter()
+
+    @router.get("/config", response_model=ConfigResponse)
+    def config() -> ConfigResponse:
+        # The client ID is public. The page needs it to show Google's button.
+        return ConfigResponse(google_client_id=google_client_id)
 
     @router.post("/login", response_model=UserResponse)
     def log_in(body: LoginRequest, response: Response) -> UserResponse:
-        name = body.name.strip().lower()
-        login = sessions.log_in(name, body.password)
+        try:
+            login = sessions.log_in(body.credential)
+        except NotApproved:
+            logger.warning("Login refused: the address is not approved")
+            raise HTTPException(status_code=403, detail="This account is not approved.") from None
+        except GoogleUnavailable as error:
+            logger.exception("Login failed: cannot load Google's keys")
+            raise HTTPException(status_code=503, detail="Cannot reach Google.") from error
         if login is None:
-            # The name is not logged: people sometimes type their password there.
-            logger.warning("Failed login")
-            raise HTTPException(status_code=401, detail="Wrong name or password.")
+            logger.warning("Login refused: the Google token is not valid")
+            raise HTTPException(status_code=401, detail="The Google login is not valid.")
         user, token = login
         response.set_cookie(
             COOKIE,
@@ -44,8 +55,8 @@ def auth_router(sessions: Sessions, cookie_secure: bool) -> APIRouter:
             secure=cookie_secure,  # sent over HTTPS only
             samesite="strict",  # not sent with requests that other websites start
         )
-        logger.info("Login: user=%s", name)
-        return UserResponse(name=user.name, role=user.role)
+        logger.info("Login: role=%s", user.role)
+        return UserResponse(email=user.email, role=user.role)
 
     @router.post("/logout", status_code=204)
     def log_out(response: Response) -> None:
@@ -53,6 +64,6 @@ def auth_router(sessions: Sessions, cookie_secure: bool) -> APIRouter:
 
     @router.get("/me", response_model=UserResponse)
     def me(user: CurrentUser) -> UserResponse:
-        return UserResponse(name=user.name, role=user.role)
+        return UserResponse(email=user.email, role=user.role)
 
     return router

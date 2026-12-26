@@ -5,4 +5,4 @@ langchain-anthropic>=1.0
 pydantic>=2.8
 pydantic-settings>=2.4
 pyjwt>=2.9
-pwdlib[argon2]>=0.2.1
+google-auth[requests]>=2.35

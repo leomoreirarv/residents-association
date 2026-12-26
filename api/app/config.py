@@ -8,6 +8,8 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore", env_nested_delimiter="__")
 
     anthropic_api_key: SecretStr
+    # Public. From https://console.cloud.google.com/auth/clients
+    google_client_id: str = Field(pattern=r"\.apps\.googleusercontent\.com$")
     # Signs the login tokens. Changing it logs everybody out.
     auth_secret: SecretStr = Field(min_length=32)
     # False only for http://localhost, because Safari drops Secure cookies there.

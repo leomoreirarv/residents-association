@@ -2,6 +2,7 @@ import pytest
 
 from app import accounts as command
 from app.adapters.auth.accounts import Accounts
+from app.adapters.auth.google import GoogleIdentity
 from app.domain.user import Role, User
 
 
@@ -12,63 +13,38 @@ def path(tmp_path, monkeypatch):
     return path
 
 
-def type_passwords(monkeypatch, *passwords):
-    remaining = iter(passwords)
-    monkeypatch.setattr(command, "getpass", lambda _prompt: next(remaining))
+def test_approves_residents_and_committee_members(path, capsys):
+    command.main(["add", "Ben@Example.com"])
+    command.main(["add", "ana@example.com", "--committee"])
 
-
-def add(monkeypatch, *args, password="a long password"):
-    type_passwords(monkeypatch, password, password)
-    command.main(["add", *args])
-
-
-def test_adds_residents_and_committee_members(path, monkeypatch, capsys):
-    add(monkeypatch, "House12")
-    add(monkeypatch, "ana", "--committee")
-
-    assert Accounts(path).all() == [User("ana", Role.COMMITTEE), User("house12", Role.RESIDENT)]
-    assert Accounts(path).password_matches("house12", "a long password")
-
+    assert Accounts(path).all() == [
+        User("ana@example.com", Role.COMMITTEE),
+        User("ben@example.com", Role.RESIDENT),
+    ]
     command.main(["list"])
-    assert "committee   ana" in capsys.readouterr().out
+    assert "committee   ana@example.com" in capsys.readouterr().out
 
 
-def test_adding_again_replaces_the_password(path, monkeypatch):
-    add(monkeypatch, "ana")
-    add(monkeypatch, "ana", password="another password")
+def test_adding_again_changes_the_role_and_keeps_the_google_account(path):
+    command.main(["add", "ana@example.com"])
+    Accounts(path).log_in(GoogleIdentity("g-ana", "ana@example.com"))
 
-    assert not Accounts(path).password_matches("ana", "a long password")
-    assert Accounts(path).password_matches("ana", "another password")
+    command.main(["add", "ana@example.com", "--committee"])
 
-
-def test_removes_an_account(path, monkeypatch):
-    add(monkeypatch, "ana")
-
-    command.main(["remove", "ana"])
-
-    assert Accounts(path).all() == []
-    with pytest.raises(SystemExit):
-        command.main(["remove", "ana"])
+    assert Accounts(path).by_google_id("g-ana") == User("ana@example.com", Role.COMMITTEE)
 
 
-@pytest.mark.parametrize("passwords", [("short",), ("a long password", "another password")])
-def test_rejects_short_or_different_passwords(path, monkeypatch, passwords):
-    type_passwords(monkeypatch, *passwords)
+def test_removes_an_address(path):
+    command.main(["add", "ana@example.com"])
 
-    with pytest.raises(SystemExit):
-        command.main(["add", "ana"])
+    command.main(["remove", "ana@example.com"])
 
     assert Accounts(path).all() == []
-
-
-@pytest.mark.parametrize("name", ["", "ana maria", "ana@example.com", "-x"])
-def test_rejects_bad_names(path, name):
     with pytest.raises(SystemExit):
-        command.main(["add", name])
+        command.main(["remove", "ana@example.com"])
 
 
-def test_the_file_does_not_hold_the_password(path, monkeypatch):
-    add(monkeypatch, "ana")
-
-    with open(path, "rb") as file:
-        assert b"a long password" not in file.read()
+@pytest.mark.parametrize("email", ["", "ana", "ana@example", "ana maria@example.com"])
+def test_rejects_typing_mistakes(path, email):
+    with pytest.raises(SystemExit):
+        command.main(["add", email])

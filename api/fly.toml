@@ -10,6 +10,8 @@ primary_region = "lhr"
 
 [env]
   LOG_LEVEL = "INFO"
+  # Public. The page shows it to every visitor.
+  GOOGLE_CLIENT_ID = "716472337901-cna3dulh2g2ocgu2u8dicief8pert1e8.apps.googleusercontent.com"
 
 # Keeps the accounts and the token counts when the machine restarts or is deployed again.
 # Create it once, before the deploy: fly volumes create ra_data --region lhr --size 1

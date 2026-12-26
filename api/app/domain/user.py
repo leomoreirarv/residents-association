@@ -9,5 +9,5 @@ class Role(StrEnum):
 
 @dataclass(frozen=True)
 class User:
-    name: str
+    email: str
     role: Role

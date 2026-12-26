@@ -1,11 +1,11 @@
 export type Role = "resident" | "committee";
 
 export interface User {
-  name: string;
+  email: string;
   role: Role;
 }
 
-export type LoginErrorKind = "wrong" | "too_many" | "unavailable";
+export type LoginErrorKind = "refused" | "not_approved" | "too_many" | "unavailable";
 
 export class LoginError extends Error {
   readonly kind: LoginErrorKind;
@@ -21,8 +21,10 @@ export class LoginError extends Error {
 export interface AuthClient {
   /** null means nobody is logged in. */
   me(): Promise<User | null>;
-  /** Throws LoginError. */
-  logIn(name: string, password: string): Promise<User>;
+  /** The ID of our app at Google. It is public. */
+  googleClientId(): Promise<string>;
+  /** Swaps the token from Google's button for our own login cookie. Throws LoginError. */
+  logIn(credential: string): Promise<User>;
   logOut(): Promise<void>;
 }
 
@@ -31,9 +33,9 @@ interface Options {
 }
 
 function toUser(body: unknown): User | null {
-  const { name, role } = (body ?? {}) as Record<string, unknown>;
-  if (typeof name !== "string" || (role !== "resident" && role !== "committee")) return null;
-  return { name, role };
+  const { email, role } = (body ?? {}) as Record<string, unknown>;
+  if (typeof email !== "string" || (role !== "resident" && role !== "committee")) return null;
+  return { email, role };
 }
 
 export function createAuthClient({ fetchFn }: Options = {}): AuthClient {
@@ -48,15 +50,26 @@ export function createAuthClient({ fetchFn }: Options = {}): AuthClient {
       return user;
     },
 
-    async logIn(name, password) {
+    async googleClientId() {
+      const response = await doFetch("/config");
+      const body = (await response.json().catch(() => null)) as {
+        google_client_id?: unknown;
+      } | null;
+      if (!response.ok || typeof body?.google_client_id !== "string") {
+        throw new Error(`Cannot load the login settings (status ${response.status}).`);
+      }
+      return body.google_client_id;
+    },
+
+    async logIn(credential) {
       const response = await doFetch("/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, password }),
+        body: JSON.stringify({ credential }),
       }).catch(() => null);
 
-      // 422: the API refuses a name or password that is far too long.
-      if (response?.status === 401 || response?.status === 422) throw new LoginError("wrong");
+      if (response?.status === 401) throw new LoginError("refused");
+      if (response?.status === 403) throw new LoginError("not_approved");
       if (response?.status === 429) throw new LoginError("too_many");
       const user = response?.ok ? toUser(await response.json().catch(() => null)) : null;
       if (!user) throw new LoginError("unavailable");

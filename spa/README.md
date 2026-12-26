@@ -21,7 +21,7 @@ npm run dev
 
 Open the address that Vite prints (usually http://localhost:5173).
 
-In development, Vite forwards the API calls (`/ticket`, `/login`, `/logout`, `/me`) to the API, so you do not need CORS. If your API uses another port:
+In development, Vite forwards the API calls (`/ticket`, `/login`, `/logout`, `/me`, `/config`) to the API, so you do not need CORS. If your API uses another port:
 
 ```bash
 API_PROXY_TARGET=http://127.0.0.1:8000 npm run dev
@@ -42,9 +42,10 @@ src/
   types.ts                    Types the UI uses (TicketResult, CardType)
   api/ticketClient.ts         Port (TicketClient) + HTTP adapter. Only place that knows the API format.
   api/authClient.ts           Port (AuthClient) + HTTP adapter for login, logout and "who am I".
+  api/googleButton.ts         Loads Google's script and draws its login button.
   hooks/useChat.ts            Chat state and rules (a React hook). Depends on the TicketClient port only.
   components/                 ChatComposer (input), ChatExchange (one message and its answer)
-  components/AuthGate.tsx     Shows LoginForm or the app.
+  components/AuthGate.tsx     Shows LoginPage or the app.
   components/cards/           One card for each card type, a fallback card, and the map (index.tsx)
   lib/labels.ts               Text for priority, sentiment, responsible and card type
   App.tsx                     Puts the pieces together. Gets the client from outside.
@@ -74,7 +75,7 @@ Every layer is tested with fakes. No test needs a running API.
 
 ## Login
 
-`AuthGate` asks the API who is logged in (`GET /me`), then shows the login form or the app. It is only for the user: the API checks the login again on every ticket. When a session ends, the form comes back and the conversation is kept for the same person.
+`AuthGate` asks the API who is logged in (`GET /me`), then shows the login page or the app. It is only for the user: the API checks the login again on every ticket. Google's button hands a token to a callback, and the page sends it to `POST /login`. When a session ends, the login page comes back and the conversation is kept for the same person.
 
 ## Production
 

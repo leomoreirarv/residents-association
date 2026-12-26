@@ -14,10 +14,15 @@ from app.domain.errors import ClassificationFailed, DailyLimitReached, InvalidTi
 logger = logging.getLogger(__name__)
 
 
-def create_app(use_case: ClassifyTicket, sessions: Sessions, cookie_secure: bool = True) -> FastAPI:
+def create_app(
+    use_case: ClassifyTicket,
+    sessions: Sessions,
+    google_client_id: str,
+    cookie_secure: bool = True,
+) -> FastAPI:
     app = FastAPI(title="RA Ticket Classifier")
     app.state.sessions = sessions
-    app.include_router(auth_router(sessions, cookie_secure))
+    app.include_router(auth_router(sessions, google_client_id, cookie_secure))
 
     @app.middleware("http")
     async def log_requests(
@@ -41,7 +46,7 @@ def create_app(use_case: ClassifyTicket, sessions: Sessions, cookie_secure: bool
 
     @app.post("/ticket", response_model=TicketResponse)
     def post_ticket(body: TicketRequest, user: CurrentUser) -> TicketResponse:
-        result = use_case.execute(body.text, user=user.name)
+        result = use_case.execute(body.text, user=user.email)
         return TicketResponse(
             ticket_priority=result.priority,
             ticket_summary=result.summary,

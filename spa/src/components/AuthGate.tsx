@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type { AuthClient, User } from "../api/authClient";
-import LoginForm from "./LoginForm";
+import type { RenderGoogleButton } from "../api/googleButton";
+import LoginPage from "./LoginPage";
 import "./AuthGate.css";
 
 interface Props {
   auth: AuthClient;
+  renderButton: RenderGoogleButton;
   /** Renders the app. Call onSessionEnded when the API answers 401. */
   children: (onSessionEnded: () => void) => ReactNode;
 }
@@ -15,8 +17,8 @@ type State =
   | { status: "logged_out" }
   | { status: "logged_in" | "expired"; user: User };
 
-/** Shows the login form or the app. This is for the user only: the API does the real check. */
-export default function AuthGate({ auth, children }: Props) {
+/** Shows the login page or the app. This is for the user only: the API does the real check. */
+export default function AuthGate({ auth, renderButton, children }: Props) {
   const [state, setState] = useState<State>({ status: "checking" });
   const [logOutFailed, setLogOutFailed] = useState(false);
 
@@ -40,8 +42,8 @@ export default function AuthGate({ auth, children }: Props) {
     );
   }, []);
 
-  async function logIn(name: string, password: string): Promise<void> {
-    setState({ status: "logged_in", user: await auth.logIn(name, password) });
+  async function logIn(credential: string): Promise<void> {
+    setState({ status: "logged_in", user: await auth.logIn(credential) });
   }
 
   async function logOut(): Promise<void> {
@@ -62,17 +64,26 @@ export default function AuthGate({ auth, children }: Props) {
       </p>
     );
   }
-  if (state.status === "logged_out") return <LoginForm onLogIn={logIn} />;
+  if (state.status === "logged_out") {
+    return <LoginPage auth={auth} renderButton={renderButton} onLogIn={logIn} />;
+  }
 
   const expired = state.status === "expired";
   return (
     <>
-      {expired && <LoginForm notice="Please log in again to continue." onLogIn={logIn} />}
+      {expired && (
+        <LoginPage
+          auth={auth}
+          renderButton={renderButton}
+          notice="Please log in again to continue."
+          onLogIn={logIn}
+        />
+      )}
       {/* Hidden, not removed, so the conversation is still there after the same person logs in. */}
-      <div key={state.user.name} hidden={expired}>
+      <div key={state.user.email} hidden={expired}>
         <div className="gate__bar">
           {logOutFailed && <span role="alert">Log out failed. Please try again.</span>}
-          <span>{state.user.name}</span>
+          <span>{state.user.email}</span>
           <button type="button" className="gate__logout" onClick={logOut}>
             Log out
           </button>

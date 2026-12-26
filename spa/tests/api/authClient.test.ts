@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createAuthClient } from "../../src/api/authClient";
 
-const ana = { name: "ana", role: "committee" };
+const ana = { email: "ana@example.com", role: "committee" };
 
 function clientFor(status: number, body: unknown = {}) {
   const fetchFn = vi.fn().mockResolvedValue(
@@ -18,36 +18,44 @@ describe("auth client", () => {
 
   it.each([
     [500, {}],
-    [200, { name: "ana", role: "king" }],
+    [200, { email: "ana@example.com", role: "king" }],
   ])("throws when the login cannot be checked (%i %j)", async (status, body) => {
     await expect(clientFor(status, body).auth.me()).rejects.toThrow();
   });
 
-  it("posts the name and password", async () => {
+  it("posts Google's token", async () => {
     const { auth, fetchFn } = clientFor(200, ana);
 
-    expect(await auth.logIn("ana", "secret")).toEqual(ana);
+    expect(await auth.logIn("google-token")).toEqual(ana);
 
     const [url, init] = fetchFn.mock.calls[0];
     expect(url).toBe("/login");
-    expect(JSON.parse(init.body)).toEqual({ name: "ana", password: "secret" });
+    expect(JSON.parse(init.body)).toEqual({ credential: "google-token" });
   });
 
   it.each([
-    [401, "wrong"],
-    [422, "wrong"],
+    [401, "refused"],
+    [403, "not_approved"],
     [429, "too_many"],
-    [502, "unavailable"],
+    [503, "unavailable"],
   ])("maps a login answer of %i to %s", async (status, kind) => {
-    await expect(clientFor(status).auth.logIn("a", "b")).rejects.toMatchObject({ kind });
+    await expect(clientFor(status).auth.logIn("x")).rejects.toMatchObject({ kind });
   });
 
   it("reports a network problem at login", async () => {
     const fetchFn = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
 
-    await expect(createAuthClient({ fetchFn }).logIn("a", "b")).rejects.toMatchObject({
+    await expect(createAuthClient({ fetchFn }).logIn("x")).rejects.toMatchObject({
       kind: "unavailable",
     });
+  });
+
+  it("loads the Google client ID", async () => {
+    const { auth } = clientFor(200, { google_client_id: "id-1" });
+
+    expect(await auth.googleClientId()).toBe("id-1");
+    await expect(clientFor(502).auth.googleClientId()).rejects.toThrow();
+    await expect(clientFor(200, {}).auth.googleClientId()).rejects.toThrow();
   });
 
   it("logs out, and throws when that fails", async () => {
