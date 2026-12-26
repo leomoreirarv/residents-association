@@ -1,3 +1,4 @@
+import type { IncomingMessage } from "node:http";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 
@@ -11,7 +12,13 @@ export default defineConfig({
     proxy: Object.fromEntries(
       ["/ticket", "/members", "/login", "/logout", "/me", "/config"].map((path) => [
         path,
-        { target: apiTarget, changeOrigin: true },
+        {
+          target: apiTarget,
+          changeOrigin: true,
+          // A typed address opens the page, not raw data. nginx does the same in production.
+          bypass: (request: IncomingMessage) =>
+            request.headers.accept?.includes("text/html") ? "/index.html" : undefined,
+        },
       ]),
     ),
   },

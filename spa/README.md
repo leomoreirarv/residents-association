@@ -86,3 +86,5 @@ A resident sees "New ticket" and "My tickets". The committee sees "All tickets" 
 ## Production
 
 nginx serves the page and forwards the API calls on the same address (see the main README). Keep it that way: the browser sends the login cookie only to the address the page came from.
+
+If somebody types an API address in the browser, such as `/members`, nginx sends them to the start page. This only keeps raw data off the screen. The protection is in the API, which checks the login and the role on every call.
