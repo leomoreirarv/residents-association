@@ -147,7 +147,7 @@ Still open: [saving tickets and the committee dashboard](#not-decided-yet).
 ## ADR-008: Limits on model cost
 
 - **Date:** 2026-12-23
-- **Status:** Accepted. Merged on 2026-12-26 in #4, and the limit per person in #5. Deployed on 2026-12-26. Not confirmed with the real model yet.
+- **Status:** Accepted. Merged on 2026-12-26 in #4, and the limit per person in #5. Deployed on 2026-12-26. A ticket works on the live site with the real model.
 
 **Context:** One very long ticket, or many tickets, could run up the bill overnight. The association has at most 70 houses, so normal use is small.
 
