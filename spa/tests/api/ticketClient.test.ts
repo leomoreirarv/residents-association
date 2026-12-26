@@ -211,3 +211,38 @@ describe("saved tickets", () => {
     });
   });
 });
+
+describe("members", () => {
+  const wire = { email: "sam@example.com", role: "secretary", is_admin: false };
+
+  it.each([
+    ["listMembers", "/members", "GET", undefined],
+    ["saveMember", "/members", "PUT", { email: "sam@example.com", role: "secretary" }],
+    ["removeMember", "/members/remove", "POST", { email: "eve@example.com" }],
+  ] as const)("%s calls %s", async (name, url, method, body) => {
+    const fetchFn = vi.fn().mockResolvedValue(jsonResponse([wire]));
+    const client = createTicketClient({ fetchFn });
+
+    const members = await {
+      listMembers: () => client.listMembers(),
+      saveMember: () => client.saveMember("sam@example.com", "secretary"),
+      removeMember: () => client.removeMember("eve@example.com"),
+    }[name]();
+
+    const [calledUrl, init] = fetchFn.mock.calls[0];
+    expect([calledUrl, init.method]).toEqual([url, method]);
+    expect(init.body && JSON.parse(init.body)).toEqual(body);
+    expect(members).toEqual([{ email: "sam@example.com", role: "secretary", isAdmin: false }]);
+  });
+
+  it.each([null, [{ ...wire, role: "committee" }], [{ email: "x", role: "secretary" }]])(
+    "rejects an unexpected shape %#",
+    async (body) => {
+      const fetchFn = vi.fn().mockResolvedValue(jsonResponse(body));
+
+      await expect(createTicketClient({ fetchFn }).listMembers()).rejects.toMatchObject({
+        kind: "unknown",
+      });
+    },
+  );
+});

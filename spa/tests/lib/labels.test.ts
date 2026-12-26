@@ -22,7 +22,7 @@ describe("labels", () => {
   });
 
   it("names the people responsible", () => {
-    expect(responsibleLabel("chair_person")).toBe("Chair person");
+    expect(responsibleLabel("chair_person")).toBe("Chairperson");
     expect(responsibleLabel("treasurer")).toBe("Treasurer");
     expect(responsibleLabel("secretary")).toBe("Secretary");
   });
@@ -35,8 +35,8 @@ describe("labels", () => {
   });
 
   it("names the roles and the statuses", () => {
-    expect(roleLabel("chair_person")).toBe("Chair person");
-    expect(roleLabel("committee")).toBe("Committee");
+    expect(roleLabel("chair_person")).toBe("Chairperson");
+    expect(roleLabel("resident")).toBe("Resident");
     expect(statusLabel("under_review")).toBe("Under review");
   });
 });

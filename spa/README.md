@@ -21,7 +21,7 @@ npm run dev
 
 Open the address that Vite prints (usually http://localhost:5173).
 
-In development, Vite forwards the API calls (`/ticket`, `/tickets`, `/login`, `/logout`, `/me`, `/config`) to the API, so you do not need CORS. If your API uses another port:
+In development, Vite forwards the API calls (`/ticket`, `/tickets`, `/members`, `/login`, `/logout`, `/me`, `/config`) to the API, so you do not need CORS. If your API uses another port:
 
 ```bash
 API_PROXY_TARGET=http://127.0.0.1:8000 npm run dev
@@ -40,12 +40,13 @@ npm run build        # type check + production build in dist/
 ```
 src/
   types.ts                    Types the UI uses (TicketResult, CardType)
-  api/ticketClient.ts         Ports (TicketClient, SavedTicketsClient) + HTTP adapter. Only place that knows the API format.
+  api/ticketClient.ts         Ports (TicketClient, SavedTicketsClient, MembersClient) + HTTP adapter. Only place that knows the API format.
   api/authClient.ts           Port (AuthClient) + HTTP adapter for login, logout and "who am I".
   api/googleButton.ts         Loads Google's script and draws its login button.
   hooks/useChat.ts            Chat state and rules (a React hook). Depends on the TicketClient port only.
   components/                 ChatComposer (input), ChatExchange (one message and its answer)
   components/AuthGate.tsx     Shows LoginPage or the app.
+  components/members/         The admin area: add people, change roles, remove people
   components/tickets/         The list of saved tickets, one ticket, the status form and the reply form
   components/cards/           One card for each card type, a fallback card, and the map (index.tsx)
   lib/labels.ts               Text for priority, sentiment, responsible and card type
@@ -80,7 +81,7 @@ Every layer is tested with fakes. No test needs a running API.
 
 ## Tickets
 
-A resident sees "New ticket" and "My tickets". The committee sees "All tickets" first, and can change the status. The page only hides what a person cannot use. The API checks the role on every request.
+A resident sees "New ticket" and "My tickets". The committee sees "All tickets" first, and can change the status. An admin also sees "Members", whatever their role is. The page only hides what a person cannot use. The API checks the role on every request.
 
 ## Production
 

@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { createAuthClient } from "../../src/api/authClient";
 
-const ana = { email: "ana@example.com", role: "committee" };
+const wireAna = { email: "ana@example.com", role: "secretary", is_admin: true };
+const ana = { email: "ana@example.com", role: "secretary", isAdmin: true };
 
 function clientFor(status: number, body: unknown = {}) {
   const fetchFn = vi.fn().mockResolvedValue(
@@ -12,19 +13,20 @@ function clientFor(status: number, body: unknown = {}) {
 
 describe("auth client", () => {
   it("returns the user, or null when nobody is logged in", async () => {
-    expect(await clientFor(200, ana).auth.me()).toEqual(ana);
+    expect(await clientFor(200, wireAna).auth.me()).toEqual(ana);
     expect(await clientFor(401).auth.me()).toBeNull();
   });
 
   it.each([
     [500, {}],
-    [200, { email: "ana@example.com", role: "king" }],
+    [200, { email: "ana@example.com", role: "king", is_admin: false }],
+    [200, { email: "ana@example.com", role: "secretary" }],
   ])("throws when the login cannot be checked (%i %j)", async (status, body) => {
     await expect(clientFor(status, body).auth.me()).rejects.toThrow();
   });
 
   it("posts Google's token", async () => {
-    const { auth, fetchFn } = clientFor(200, ana);
+    const { auth, fetchFn } = clientFor(200, wireAna);
 
     expect(await auth.logIn("google-token")).toEqual(ana);
 

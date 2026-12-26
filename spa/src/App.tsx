@@ -1,23 +1,22 @@
 import { useState } from "react";
-import type { User } from "./api/authClient";
-import type { SavedTicketsClient, TicketClient } from "./api/ticketClient";
+import type { ApiClient } from "./api/ticketClient";
+import type { Session } from "./components/AuthGate";
 import ChatComposer from "./components/ChatComposer";
 import ChatExchange from "./components/ChatExchange";
+import MembersPage from "./components/members/MembersPage";
 import TicketsPage from "./components/tickets/TicketsPage";
 import { useChat } from "./hooks/useChat";
 import { isCommittee } from "./lib/roles";
 import "./App.css";
 
-interface Props {
+interface Props extends Session {
   /** The client comes from outside (see main.tsx), so tests can pass a fake one. */
-  client: TicketClient & SavedTicketsClient;
-  user: User;
-  onSessionEnded: () => void;
+  client: ApiClient;
 }
 
-type View = "write" | "tickets";
+type View = "write" | "tickets" | "members";
 
-export default function App({ client, user, onSessionEnded }: Props) {
+export default function App({ client, user, onSessionEnded, onUserChanged }: Props) {
   const committee = isCommittee(user.role);
   const [view, setView] = useState<View>(committee ? "tickets" : "write");
   const { exchanges, isSending, send } = useChat(client, onSessionEnded);
@@ -27,6 +26,7 @@ export default function App({ client, user, onSessionEnded }: Props) {
     ["tickets", committee ? "All tickets" : "My tickets"],
   ];
   if (committee) tabs.reverse();
+  if (user.isAdmin) tabs.push(["members", "Members"]);
 
   return (
     <main className="app">
@@ -71,6 +71,14 @@ export default function App({ client, user, onSessionEnded }: Props) {
       {/* Mounted again on each visit, so the list is always fresh. */}
       {view === "tickets" && (
         <TicketsPage client={client} committee={committee} onSessionEnded={onSessionEnded} />
+      )}
+      {view === "members" && (
+        <MembersPage
+          client={client}
+          ownEmail={user.email}
+          onOwnRoleChanged={onUserChanged}
+          onSessionEnded={onSessionEnded}
+        />
       )}
     </main>
   );

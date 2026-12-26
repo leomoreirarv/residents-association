@@ -42,3 +42,7 @@ class InvalidMessage(DomainError):
 
 class InvalidStatus(DomainError):
     """A person cannot give a ticket this status."""
+
+
+class InvalidEmail(DomainError):
+    """The text is not an email address."""

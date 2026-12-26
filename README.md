@@ -37,10 +37,11 @@ cp api/.env.example api/.env     # only if you have no api/.env yet. Add ANTHROP
 docker compose up --build
 ```
 
-In a second terminal, approve your Google address:
+In a second terminal, approve your Google address and make it an admin. An admin adds everybody else on the Members page:
 
 ```bash
 docker compose exec api ra accounts add ana@example.com --role chair_person
+docker compose exec api ra accounts admin ana@example.com
 ```
 
 | Address | What |
@@ -54,7 +55,7 @@ How it works:
 
 - `api/Dockerfile` builds the Python service. The API key is read from `api/.env` when the container starts. It is not copied into the image.
 - `spa/Dockerfile` builds the React app with Node, then serves the files with nginx. Node is not in the final image.
-- nginx forwards `/ticket`, `/tickets`, `/login`, `/logout`, `/me` and `/config` to the API inside the Docker network, so the browser needs no CORS setup.
+- nginx forwards `/ticket`, `/tickets`, `/members`, `/login`, `/logout`, `/me` and `/config` to the API inside the Docker network, so the browser needs no CORS setup.
 - The accounts, token counts and tickets are in the `usage-data` volume. `docker compose down` keeps it, `docker compose down -v` deletes it.
 - Compose starts the SPA only after the API passes its health check.
 
@@ -94,13 +95,14 @@ fly deploy --ha=false
 
 `AUTH_SECRET` signs the login tokens. You never need to see it. The volume is a small disk that keeps the approved addresses, token counts and tickets between deploys. Create it only once.
 
-Approve the first person:
+Approve the first person, and make them an admin:
 
 ```bash
 fly ssh console --app ra-tickets-api -C "ra accounts add ana@example.com --role chair_person"
+fly ssh console --app ra-tickets-api -C "ra accounts admin ana@example.com"
 ```
 
-The committee roles are `chair_person`, `treasurer`, `secretary` and `committee` (no named post). Leave out `--role` for a resident. Run it again to change a role. `ra accounts list` and `ra accounts remove EMAIL` work the same way.
+The admin adds everybody else on the Members page. The committee roles are `chair_person`, `treasurer` and `secretary`. Leave out `--role` for a resident. `ra accounts list` and `ra accounts remove EMAIL` work the same way.
 
 **2. The SPA**
 

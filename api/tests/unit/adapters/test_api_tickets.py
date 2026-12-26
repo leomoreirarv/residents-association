@@ -9,6 +9,7 @@ from app.adapters.auth.google import GoogleIdentity
 from app.adapters.auth.sessions import Sessions
 from app.adapters.tickets.sqlite_store import SqliteTicketStore
 from app.application.classify_ticket import ClassifyTicket
+from app.application.members import Members
 from app.application.ports import ClassifierAnswer
 from app.application.tickets import Tickets
 from app.application.token_budget import TokenBudget
@@ -18,7 +19,7 @@ from app.domain.usage import TokenUsage
 from app.domain.user import Role, User
 from tests.unit.fakes import InMemoryUsageStore
 
-COMMITTEE = ["chair_person", "treasurer", "secretary", "committee"]
+COMMITTEE = ["chair_person", "treasurer", "secretary"]
 CHOICES = ["under_review", "acting", "postponed", "rejected", "closed"]
 
 
@@ -61,6 +62,7 @@ def log_in(tmp_path, model):
     budget = TokenBudget(InMemoryUsageStore(), 100_000, daily_limit_per_user=100_000)
     app = create_app(
         Tickets(ClassifyTicket(model, budget), SqliteTicketStore(path)),
+        Members(accounts),
         Sessions(accounts, FakeGoogle(), secret="s" * 32),
         google_client_id="x",
     )

@@ -1,14 +1,22 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import type { AuthClient, User } from "../api/authClient";
+import type { AuthClient } from "../api/authClient";
 import type { RenderGoogleButton } from "../api/googleButton";
+import type { User } from "../types";
 import LoginPage from "./LoginPage";
 import "./AuthGate.css";
+
+export interface Session {
+  user: User;
+  /** Call this when the API answers 401. */
+  onSessionEnded: () => void;
+  /** Call this when the role of the user changed. */
+  onUserChanged: () => void;
+}
 
 interface Props {
   auth: AuthClient;
   renderButton: RenderGoogleButton;
-  /** Renders the app. Call onSessionEnded when the API answers 401. */
-  children: (user: User, onSessionEnded: () => void) => ReactNode;
+  children: (session: Session) => ReactNode;
 }
 
 type State =
@@ -41,6 +49,14 @@ export default function AuthGate({ auth, renderButton, children }: Props) {
       current.status === "logged_in" ? { status: "expired", user: current.user } : current,
     );
   }, []);
+
+  const onUserChanged = useCallback(() => {
+    // When this fails, the page keeps the old role until the next visit. The API is not affected.
+    void auth.me().then(
+      (user) => user && setState({ status: "logged_in", user }),
+      () => undefined,
+    );
+  }, [auth]);
 
   async function logIn(credential: string): Promise<void> {
     setState({ status: "logged_in", user: await auth.logIn(credential) });
@@ -88,7 +104,7 @@ export default function AuthGate({ auth, renderButton, children }: Props) {
             Log out
           </button>
         </div>
-        {children(state.user, onSessionEnded)}
+        {children({ user: state.user, onSessionEnded, onUserChanged })}
       </div>
     </>
   );

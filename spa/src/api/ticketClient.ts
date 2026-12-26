@@ -1,15 +1,17 @@
-import { ROLES } from "../lib/roles";
+import { ROLES, toUser } from "../lib/roles";
 import { STATUS_CHOICES } from "../lib/status";
 import type {
   CardType,
   Message,
   Priority,
   Responsible,
+  Role,
   SavedTicket,
   Sentiment,
   TicketDetail,
   TicketResult,
   TicketStatus,
+  User,
 } from "../types";
 
 export type ErrorKind =
@@ -52,6 +54,16 @@ export interface SavedTicketsClient {
   setStatus(id: number, status: TicketStatus): Promise<TicketDetail>;
   reply(id: number, text: string): Promise<TicketDetail>;
 }
+
+/** Port: the admin area. Every method returns the new list, and can throw TicketApiError. */
+export interface MembersClient {
+  listMembers(): Promise<User[]>;
+  /** Adds the person, or changes the role of somebody on the list. */
+  saveMember(email: string, role: Role): Promise<User[]>;
+  removeMember(email: string): Promise<User[]>;
+}
+
+export type ApiClient = TicketClient & SavedTicketsClient & MembersClient;
 
 interface Options {
   baseUrl?: string;
@@ -153,10 +165,16 @@ function toDetail(body: unknown): TicketDetail {
   return { ticket: toSavedTicket(ticket), messages: messages.map(toMessage) };
 }
 
-export function createTicketClient({
-  baseUrl = "",
-  fetchFn,
-}: Options = {}): TicketClient & SavedTicketsClient {
+function toMembers(body: unknown): User[] {
+  if (!Array.isArray(body)) throw unexpectedResponse();
+  return body.map((item) => {
+    const user = toUser(item);
+    if (!user) throw unexpectedResponse();
+    return user;
+  });
+}
+
+export function createTicketClient({ baseUrl = "", fetchFn }: Options = {}): ApiClient {
   const doFetch: typeof fetch = fetchFn ?? ((input, init) => fetch(input, init));
 
   async function request(path: string, method = "GET", body?: object): Promise<unknown> {
@@ -204,6 +222,18 @@ export function createTicketClient({
 
     async reply(id, text) {
       return toDetail(await request(`/tickets/${id}/messages`, "POST", { text }));
+    },
+
+    async listMembers() {
+      return toMembers(await request("/members"));
+    },
+
+    async saveMember(email, role) {
+      return toMembers(await request("/members", "PUT", { email, role }));
+    },
+
+    async removeMember(email) {
+      return toMembers(await request("/members/remove", "POST", { email }));
     },
   };
 }

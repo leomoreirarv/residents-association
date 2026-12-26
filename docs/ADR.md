@@ -30,6 +30,7 @@ An ADR (Architecture Decision Record) says what we decided, why, and what it cos
 | [012](#adr-012-save-tickets-and-replies-in-the-same-sqlite-file) | Save tickets and replies in the same SQLite file | Accepted, not deployed yet |
 | [013](#adr-013-named-committee-roles-with-the-same-rights) | Named committee roles with the same rights | Accepted, not deployed yet |
 | [014](#adr-014-ticket-statuses-and-who-can-change-them) | Ticket statuses, and who can change them | Accepted, not deployed yet |
+| [015](#adr-015-an-admin-permission-and-a-members-page) | An admin permission and a Members page | Accepted, not deployed yet |
 
 Still open: [how long to keep tickets](#not-decided-yet).
 
@@ -249,9 +250,9 @@ Still open: [how long to keep tickets](#not-decided-yet).
 - **Date:** 2026-12-26
 - **Status:** Accepted. Not deployed yet.
 
-**Context:** The committee has at least three posts: chairperson, treasurer and secretary. ADR-009 had only `resident` and `committee`.
+**Context:** The committee has three posts: chairperson, treasurer and secretary. ADR-009 had only `resident` and `committee`.
 
-**Decision:** The roles are `resident`, `chair_person`, `treasurer`, `secretary` and `committee`. The last one is a committee member without a named post. All four committee roles have the same rights. The names match the `responsible` values that the model picks.
+**Decision:** The roles are `resident`, `chair_person`, `treasurer` and `secretary`. The last three are the committee, and they have the same rights. There is no general `committee` role any more, so everybody on the committee has a named post. The names match the `responsible` values that the model picks.
 
 | | Resident | Committee roles |
 | --- | --- | --- |
@@ -262,7 +263,8 @@ Still open: [how long to keep tickets](#not-decided-yet).
 
 **Consequences:**
 
-- Existing `committee` accounts keep working. Give them a named role with `ra accounts add EMAIL --role ...`.
+- Old `committee` accounts become `resident` when the new version starts, because we cannot know their post. They can still log in. An admin gives them their role on the Members page.
+- A new kind of committee member needs a change in the API and the SPA.
 - The rules are in one place, `app/application/tickets.py`. The SPA only hides what a person cannot use.
 - A resident who asks for somebody else's ticket gets "not found", so nobody can find out which tickets exist.
 - A resident sees the role of a committee member who replies, not their email address.
@@ -282,6 +284,24 @@ Still open: [how long to keep tickets](#not-decided-yet).
 - A closed ticket can be opened again, and people can still reply on it. A reply does not change the status.
 - We save the current status and the time of the last change, not who changed it or the older statuses.
 - Nobody gets an email. People see a change when they open the page.
+
+## ADR-015: An admin permission and a Members page
+
+- **Date:** 2026-12-26
+- **Status:** Accepted. Not deployed yet.
+
+**Context:** Until now, only somebody with access to the server could approve people. Adding a committee member must be possible in the app, but not for everybody on the committee.
+
+**Decision:** An account can have an admin permission, separate from its role. An admin sees the Members page, and there adds people, picks one of the four roles, and removes people. Only the command `ra accounts admin EMAIL` makes somebody an admin or takes it away.
+
+**Alternative not chosen:** give a role, for example the chairperson, the right to manage members. Then the right moves with the post by accident, and a treasurer or secretary could give access to others.
+
+**Consequences:**
+
+- The admin permission gives no access to tickets. That still depends on the role. An admin can give themselves a committee role, so make only trusted people admin.
+- An admin cannot be removed on the page, so nobody can lock all the admins out.
+- After a person is removed, their session ends at once and their tickets stay.
+- We do not save who changed which role.
 
 ---
 

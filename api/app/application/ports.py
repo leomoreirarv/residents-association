@@ -3,6 +3,7 @@ from typing import NamedTuple, Protocol
 
 from app.domain.ticket import Message, Ticket, TicketClassification, TicketStatus
 from app.domain.usage import TokenUsage
+from app.domain.user import User
 
 
 class ClassifierAnswer(NamedTuple):
@@ -49,3 +50,15 @@ class TicketStore(Protocol):
     def messages(self, ticket_id: int) -> list[Message]:
         """Oldest first."""
         ...
+
+
+class MemberStore(Protocol):
+    """Port: the people who can log in."""
+
+    def all(self) -> list[User]: ...
+
+    def save(self, user: User) -> None:
+        """Adds the person or changes the role. Never changes is_admin."""
+        ...
+
+    def remove(self, email: str) -> bool: ...

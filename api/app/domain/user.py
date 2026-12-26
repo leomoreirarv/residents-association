@@ -1,5 +1,11 @@
+import re
 from dataclasses import dataclass
 from enum import StrEnum
+
+from app.domain.errors import InvalidEmail
+
+# The longest address that email systems accept.
+EMAIL_MAX_LENGTH = 254
 
 
 class Role(StrEnum):
@@ -7,8 +13,6 @@ class Role(StrEnum):
     CHAIR_PERSON = "chair_person"
     TREASURER = "treasurer"
     SECRETARY = "secretary"
-    # A committee member without a named post.
-    COMMITTEE = "committee"
 
     @property
     def is_committee(self) -> bool:
@@ -17,10 +21,20 @@ class Role(StrEnum):
 
 
 # Listed one by one, so that a new role starts without committee access.
-COMMITTEE_ROLES = frozenset({Role.CHAIR_PERSON, Role.TREASURER, Role.SECRETARY, Role.COMMITTEE})
+COMMITTEE_ROLES = frozenset({Role.CHAIR_PERSON, Role.TREASURER, Role.SECRETARY})
 
 
 @dataclass(frozen=True)
 class User:
     email: str
     role: Role
+    # Can manage the accounts. Separate from the role: it gives no access to tickets.
+    is_admin: bool = False
+
+
+def clean_email(value: str) -> str:
+    """Only catches typing mistakes. Google checks that the address is real."""
+    email = value.strip().lower()
+    if len(email) > EMAIL_MAX_LENGTH or not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+        raise InvalidEmail("This is not an email address.")
+    return email

@@ -6,12 +6,15 @@ from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 
 from app.adapters.api.auth import auth_router
+from app.adapters.api.members import members_router
 from app.adapters.api.tickets import tickets_router
 from app.adapters.auth.sessions import Sessions
+from app.application.members import Members
 from app.application.tickets import Tickets
 from app.domain.errors import (
     ClassificationFailed,
     DailyLimitReached,
+    InvalidEmail,
     InvalidMessage,
     InvalidStatus,
     InvalidTicketText,
@@ -24,6 +27,7 @@ logger = logging.getLogger(__name__)
 
 def create_app(
     tickets: Tickets,
+    members: Members,
     sessions: Sessions,
     google_client_id: str,
     cookie_secure: bool = True,
@@ -32,6 +36,7 @@ def create_app(
     app.state.sessions = sessions
     app.include_router(auth_router(sessions, google_client_id, cookie_secure))
     app.include_router(tickets_router(tickets))
+    app.include_router(members_router(members))
 
     @app.middleware("http")
     async def log_requests(
@@ -54,6 +59,7 @@ def create_app(
         return response
 
     @app.exception_handler(InvalidTicketText)
+    @app.exception_handler(InvalidEmail)
     @app.exception_handler(InvalidMessage)
     @app.exception_handler(InvalidStatus)
     async def handle_invalid_input(_request: Request, error: Exception) -> JSONResponse:

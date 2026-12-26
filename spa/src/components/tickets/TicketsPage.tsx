@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { SavedTicketsClient } from "../../api/ticketClient";
 import { isLoggedOut, ticketErrorMessage } from "../../lib/ticketErrors";
 import type { SavedTicket } from "../../types";
+import LoadError from "../LoadError";
 import TicketList from "./TicketList";
 import TicketView from "./TicketView";
 import "./tickets.css";
@@ -57,19 +58,6 @@ export default function TicketsPage({ client, committee, onSessionEnded }: Props
         </p>
       )}
       {tickets && <TicketList tickets={tickets} committee={committee} onOpen={setOpenId} />}
-    </div>
-  );
-}
-
-export function LoadError({ message, onRetry }: { message: string; onRetry: () => void }) {
-  return (
-    <div className="tickets__failed">
-      <p className="tickets__error" role="alert">
-        {message}
-      </p>
-      <button type="button" className="button" onClick={onRetry}>
-        Try again
-      </button>
     </div>
   );
 }

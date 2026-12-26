@@ -1,12 +1,11 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import type { User } from "../src/api/authClient";
 import App from "../src/App";
-import type { TicketResult } from "../src/types";
+import type { TicketResult, User } from "../src/types";
 import { fakeClient, savedTicket } from "./fakes";
 
-const resident: User = { email: "ben@example.com", role: "resident" };
+const resident: User = { email: "ben@example.com", role: "resident", isAdmin: false };
 
 const result: TicketResult = {
   priority: "low",
@@ -27,14 +26,14 @@ describe("App", () => {
   it("shows an empty state before the first message", () => {
     const client = fakeClient({ classify: vi.fn() });
 
-    render(<App client={client} user={resident} onSessionEnded={vi.fn()} />);
+    render(<App client={client} user={resident} onSessionEnded={vi.fn()} onUserChanged={vi.fn()} />);
 
     expect(screen.getByText(/Write a message/)).toBeInTheDocument();
   });
 
   it("sends the message and shows the response underneath the form", async () => {
     const client = fakeClient({ classify: vi.fn().mockResolvedValue(result) });
-    const { container } = render(<App client={client} user={resident} onSessionEnded={vi.fn()} />);
+    const { container } = render(<App client={client} user={resident} onSessionEnded={vi.fn()} onUserChanged={vi.fn()} />);
 
     await writeAndSend("The bench is broken");
 
@@ -52,7 +51,7 @@ describe("App", () => {
     const client = fakeClient({
       classify: vi.fn().mockResolvedValue({ ...result, cardType: "urgent" }),
     });
-    render(<App client={client} user={resident} onSessionEnded={vi.fn()} />);
+    render(<App client={client} user={resident} onSessionEnded={vi.fn()} onUserChanged={vi.fn()} />);
 
     await writeAndSend("Water everywhere");
 
@@ -61,7 +60,7 @@ describe("App", () => {
 
   it("shows an error when the API fails", async () => {
     const client = fakeClient({ classify: vi.fn().mockRejectedValue(new Error("boom")) });
-    render(<App client={client} user={resident} onSessionEnded={vi.fn()} />);
+    render(<App client={client} user={resident} onSessionEnded={vi.fn()} onUserChanged={vi.fn()} />);
 
     await writeAndSend("Hello");
 
@@ -74,7 +73,7 @@ describe("App", () => {
       list: vi.fn().mockResolvedValue([savedTicket()]),
     });
     const user = userEvent.setup();
-    render(<App client={client} user={resident} onSessionEnded={vi.fn()} />);
+    render(<App client={client} user={resident} onSessionEnded={vi.fn()} onUserChanged={vi.fn()} />);
     await writeAndSend("The bench is broken");
 
     await user.click(screen.getByRole("button", { name: "My tickets" }));
@@ -85,12 +84,12 @@ describe("App", () => {
     expect(screen.getByText("That is great to hear!")).toBeVisible();
   });
 
-  it.each(["chair_person", "treasurer", "secretary", "committee"] as const)(
+  it.each(["chair_person", "treasurer", "secretary"] as const)(
     "opens on all tickets for the role %s",
     async (role) => {
       const client = fakeClient({ list: vi.fn().mockResolvedValue([savedTicket()]) });
 
-      render(<App client={client} user={{ ...resident, role }} onSessionEnded={vi.fn()} />);
+      render(<App client={client} user={{ ...resident, role }} onSessionEnded={vi.fn()} onUserChanged={vi.fn()} />);
 
       expect(await screen.findByText("Water leak.")).toBeVisible();
       expect(screen.getByRole("button", { name: "All tickets" })).toHaveAttribute(
@@ -99,4 +98,15 @@ describe("App", () => {
       );
     },
   );
+
+  it("shows the Members page only to an admin, whatever their role is", async () => {
+    const props = { client: fakeClient(), onSessionEnded: vi.fn(), onUserChanged: vi.fn() };
+    const { rerender } = render(<App {...props} user={{ ...resident, role: "chair_person" }} />);
+    expect(screen.queryByRole("button", { name: "Members" })).not.toBeInTheDocument();
+
+    rerender(<App {...props} user={{ ...resident, isAdmin: true }} />);
+    await userEvent.click(screen.getByRole("button", { name: "Members" }));
+
+    expect(await screen.findByRole("heading", { name: "Add a member" })).toBeVisible();
+  });
 });

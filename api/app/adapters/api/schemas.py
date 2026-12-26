@@ -3,7 +3,7 @@ from datetime import datetime
 from pydantic import BaseModel, Field, field_validator
 
 from app.domain.ticket import CardType, Priority, Responsible, Sentiment, TicketStatus
-from app.domain.user import Role
+from app.domain.user import Role, User
 
 
 class TicketRequest(BaseModel):
@@ -72,3 +72,18 @@ class ConfigResponse(BaseModel):
 class UserResponse(BaseModel):
     email: str
     role: Role
+    is_admin: bool
+
+    @classmethod
+    def of(cls, user: User) -> "UserResponse":
+        return cls(email=user.email, role=user.role, is_admin=user.is_admin)
+
+
+class MemberRequest(BaseModel):
+    # The use case checks the address.
+    email: str
+    role: Role
+
+
+class RemoveMemberRequest(BaseModel):
+    email: str

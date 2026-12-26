@@ -89,6 +89,7 @@ Reuse these. The files are in [`spa/src/components`](../spa/src/components).
 | Main button | The one main action on a screen | Class `button-main`. Gradient with dark text. At most one per screen. |
 | Secondary button | Other actions, like "Log out" | Class `button`. No fill, thin border. The border turns `--accent` on hover. |
 | Page buttons | The two pages at the top | Secondary buttons. The current one has the `--accent-soft` fill and `aria-current="page"`. |
+| Text field | One short text, like an email address | Looks like a select, same class. Always with a visible label. |
 | Select | One choice from a short list | Class `select`. Always with a visible label. |
 | `StatusBadge` | The status of a ticket | See below |
 | Ticket row | One ticket in a list | One big button: priority and status first, then the summary, then a muted line |
@@ -116,6 +117,10 @@ The words are **New, Under review, Acting, Postponed, Rejected, Closed**. A stat
 - A resident never sees the email address of a committee member.
 - A status is saved with a button, not as soon as the select changes, so a wrong key changes nothing.
 
+### Members page
+
+Only an admin sees it. At the top is the form to add a member, with no role chosen in advance. Below is one panel for each person, with their role and "Remove". "Remove" asks once more in the same place, not in a pop-up. An admin has the "Admin" label and no "Remove".
+
 ## States
 
 Every screen that loads or sends something needs all of these.
@@ -132,7 +137,7 @@ Every screen that loads or sends something needs all of these.
 
 - Short sentences and simple English. Many readers are not technical.
 - An error says **what happened and what to do next**: "Too many attempts. Please wait a minute and try again."
-- Never show a status code or a raw value from the API. `chair_person` becomes "Chair person".
+- Never show a status code or a raw value from the API. `chair_person` becomes "Chairperson".
 - Use sentence case: "Log out", not "Log Out".
 - Always "Log in" and "Log out", not "Sign in". Google's own button is the exception, because Google writes its text.
 

@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { TICKET_MAX_LENGTH, type SavedTicketsClient } from "../../api/ticketClient";
+import { useAction } from "../../hooks/useAction";
 import { dateLabel, roleLabel, statusLabel } from "../../lib/labels";
 import { STATUS_CHOICES } from "../../lib/status";
 import { isLoggedOut, ticketErrorMessage } from "../../lib/ticketErrors";
 import type { Message, TicketDetail, TicketStatus } from "../../types";
 import { TicketCard } from "../cards";
+import LoadError from "../LoadError";
 import "../ChatComposer.css";
 import "../ChatExchange.css";
 import StatusBadge from "./StatusBadge";
-import { LoadError } from "./TicketsPage";
 
 interface Props {
   id: number;
@@ -126,28 +127,6 @@ function Bubble({ mine, who, createdAt, text }: BubbleProps) {
       <p className="exchange__text">{text}</p>
     </article>
   );
-}
-
-/** Runs an action once at a time and keeps its error message. */
-function useAction() {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
-
-  async function start(action: () => Promise<void>): Promise<boolean> {
-    setBusy(true);
-    setError(undefined);
-    try {
-      await action();
-      return true;
-    } catch (cause) {
-      setError(ticketErrorMessage(cause));
-      return false;
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return { busy, error, start };
 }
 
 interface StatusFormProps {

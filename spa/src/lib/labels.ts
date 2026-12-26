@@ -13,7 +13,7 @@ const sentiments: Record<Sentiment, string> = {
 };
 
 const responsibles: Record<Responsible, string> = {
-  chair_person: "Chair person",
+  chair_person: "Chairperson",
   treasurer: "Treasurer",
   secretary: "Secretary",
 };
@@ -27,7 +27,6 @@ const cardTypes: Record<CardType, string> = {
 
 const roles: Record<Role, string> = {
   resident: "Resident",
-  committee: "Committee",
   ...responsibles,
 };
 

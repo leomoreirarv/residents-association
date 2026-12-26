@@ -1,29 +1,32 @@
-"""Approve, list and remove the people who can log in with Google.
+"""Manage the people who can log in with Google. Admins can also do this on the Members page.
 
     python -m app.accounts add ana@example.com --role chair_person
     python -m app.accounts add ben@example.com               (a resident)
+    python -m app.accounts admin ana@example.com             (can open the Members page)
+    python -m app.accounts admin ana@example.com --off
     python -m app.accounts list
     python -m app.accounts remove ben@example.com
 
-Roles: chair_person, treasurer, secretary, committee (no named post) and resident.
-"add" on an address that is on the list changes its role.
+Roles: chair_person, treasurer, secretary and resident.
+"add" on an address that is on the list changes its role. It stays an admin if it was one.
+Only this command can make somebody an admin.
 """
 
 import argparse
 import os
-import re
 import sys
 
 from app.adapters.auth.accounts import Accounts
 from app.config import DEFAULT_DATABASE_PATH
-from app.domain.user import Role, User
+from app.domain.errors import InvalidEmail
+from app.domain.user import Role, User, clean_email
 
 
 def email_address(value: str) -> str:
-    # Only catches typing mistakes. Google checks that the address is real.
-    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", value):
-        raise argparse.ArgumentTypeError("this is not an email address")
-    return value.lower()
+    try:
+        return clean_email(value)
+    except InvalidEmail as error:
+        raise argparse.ArgumentTypeError(str(error)) from None
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -31,15 +34,10 @@ def main(argv: list[str] | None = None) -> None:
     commands = parser.add_subparsers(dest="command", required=True)
     add = commands.add_parser("add")
     add.add_argument("email", type=email_address)
-    role = add.add_mutually_exclusive_group()
-    role.add_argument("--role", choices=[role.value for role in Role], default=Role.RESIDENT)
-    role.add_argument(
-        "--committee",
-        dest="role",
-        action="store_const",
-        const=Role.COMMITTEE,
-        help="the same as --role committee",
-    )
+    add.add_argument("--role", choices=[role.value for role in Role], default=Role.RESIDENT)
+    admin = commands.add_parser("admin")
+    admin.add_argument("email", type=email_address)
+    admin.add_argument("--off", action="store_true", help="take the admin permission away")
     commands.add_parser("remove").add_argument("email", type=email_address)
     commands.add_parser("list")
     args = parser.parse_args(argv)
@@ -50,13 +48,17 @@ def main(argv: list[str] | None = None) -> None:
         user = User(args.email, Role(args.role))
         accounts.save(user)
         print(f"{user.email} can log in ({user.role}).")
+    elif args.command == "admin":
+        if not accounts.set_admin(args.email, not args.off):
+            sys.exit(f"{args.email} is not on the list. Add it first.")
+        print(f"{args.email} is {'not an admin any more' if args.off else 'an admin'}.")
     elif args.command == "remove":
         if not accounts.remove(args.email):
             sys.exit(f"{args.email} is not on the list.")
         print(f"{args.email} cannot log in any more.")
     else:
         for user in accounts.all():
-            print(f"{user.role:<14}{user.email}")
+            print(f"{user.role:<14}{'admin' if user.is_admin else '':<7}{user.email}")
 
 
 if __name__ == "__main__":

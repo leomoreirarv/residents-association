@@ -14,7 +14,14 @@ export interface TicketResult {
   reply: string;
 }
 
-export type Role = "resident" | "chair_person" | "treasurer" | "secretary" | "committee";
+export type Role = "resident" | "chair_person" | "treasurer" | "secretary";
+
+export interface User {
+  email: string;
+  role: Role;
+  /** Can open the Members page. Separate from the role. */
+  isAdmin: boolean;
+}
 
 /** A ticket starts as "new". The committee picks the others. */
 export type TicketStatus =

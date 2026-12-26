@@ -1,16 +1,17 @@
 import { vi } from "vitest";
-import type { SavedTicketsClient, TicketClient } from "../src/api/ticketClient";
+import type { ApiClient } from "../src/api/ticketClient";
 import type { SavedTicket } from "../src/types";
 
-type Client = TicketClient & SavedTicketsClient;
-
-export function fakeClient(overrides: Partial<Client> = {}): Client {
+export function fakeClient(overrides: Partial<ApiClient> = {}): ApiClient {
   return {
     classify: vi.fn(),
     list: vi.fn().mockResolvedValue([]),
     open: vi.fn(),
     setStatus: vi.fn(),
     reply: vi.fn(),
+    listMembers: vi.fn().mockResolvedValue([]),
+    saveMember: vi.fn(),
+    removeMember: vi.fn(),
     ...overrides,
   };
 }

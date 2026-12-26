@@ -43,7 +43,7 @@ def client_for(classifier, daily_limit=100_000) -> TestClient:
     """A client that is logged in as ana. The login itself is tested in test_api_auth.py."""
     budget = TokenBudget(InMemoryUsageStore(), daily_limit, daily_limit_per_user=daily_limit)
     tickets = Tickets(ClassifyTicket(classifier, budget), InMemoryTicketStore())
-    app = create_app(tickets, sessions=None, google_client_id="x")
+    app = create_app(tickets, members=None, sessions=None, google_client_id="x")
     app.dependency_overrides[current_user] = lambda: User("ana@example.com", Role.RESIDENT)
     return TestClient(app)
 
