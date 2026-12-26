@@ -17,10 +17,8 @@ server {
     root /usr/share/nginx/html;
     index index.html;
 
-    # These two files are written at start by docker-entrypoint.d/15-auth-and-dns.sh.
-    # If the script fails, the files are missing and nginx does not start. That is on purpose.
+    # This file is written at start by docker-entrypoint.d/15-dns.sh.
     include /etc/nginx/dns.conf;
-    include /etc/nginx/auth.conf;
 
     # A ticket has at most 2000 characters. nginx answers 413 to anything much bigger.
     client_max_body_size 16k;
@@ -28,15 +26,15 @@ server {
     gzip on;
     gzip_types text/css application/javascript application/json image/svg+xml;
 
-    # Health check for Fly. No password, no data.
+    # Health check for Fly. No data.
     location = /healthz {
-        auth_basic off;
         access_log off;
         default_type text/plain;
         return 200 "ok\n";
     }
 
-    # The API. API_UPSTREAM is http://api:8000 in docker compose
+    # The API. It checks the login itself, nginx only forwards and limits.
+    # API_UPSTREAM is http://api:8000 in docker compose
     # and http://<fly-api-app>.internal:8000 on Fly.
     # The name is looked up at request time, so nginx can start before the API.
     # The browser calls the same address as the page, so it needs no CORS setup.
