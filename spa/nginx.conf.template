@@ -20,6 +20,9 @@ server {
     include /etc/nginx/dns.conf;
     include /etc/nginx/auth.conf;
 
+    # A ticket has at most 2000 characters. nginx answers 413 to anything much bigger.
+    client_max_body_size 16k;
+
     gzip on;
     gzip_types text/css application/javascript application/json image/svg+xml;
 

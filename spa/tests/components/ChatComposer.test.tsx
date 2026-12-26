@@ -85,6 +85,17 @@ describe("ChatComposer", () => {
     expect(onSend).not.toHaveBeenCalled();
   });
 
+  it("stops at 2000 characters and shows the count near the limit", async () => {
+    const { user, textarea } = setup();
+    expect(screen.queryByText(/characters/)).not.toBeInTheDocument();
+
+    await user.click(textarea);
+    await user.paste("a".repeat(2100));
+
+    expect(textarea).toHaveValue("a".repeat(2000));
+    expect(screen.getByText("2000 of 2000 characters")).toBeInTheDocument();
+  });
+
   it("is locked while disabled", () => {
     const { onSend, textarea, button } = setup({ disabled: true });
 

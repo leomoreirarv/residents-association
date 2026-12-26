@@ -70,6 +70,19 @@ describe("ticket client", () => {
     expect((error as TicketApiError).status).toBe(status);
   });
 
+  it.each([
+    ["the daily limit of the API", jsonResponse({ code: "daily_limit" }, 429), "daily_limit"],
+    ["the HTML page of nginx", new Response("<html></html>", { status: 429 }), "too_fast"],
+  ])("maps HTTP 429 from %s", async (_from, response, kind) => {
+    const fetchFn = vi.fn().mockResolvedValue(response);
+
+    const error = await createTicketClient({ fetchFn })
+      .classify("Hi")
+      .catch((e: unknown) => e);
+
+    expect((error as TicketApiError).kind).toBe(kind);
+  });
+
   it("reports a network error when fetch fails", async () => {
     const fetchFn = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
 

@@ -1,6 +1,15 @@
 import type { CardType, Priority, Responsible, Sentiment, TicketResult } from "../types";
 
-export type ErrorKind = "invalid" | "unavailable" | "network" | "unknown";
+export type ErrorKind =
+  | "invalid"
+  | "unavailable"
+  | "too_fast"
+  | "daily_limit"
+  | "network"
+  | "unknown";
+
+/** The API rejects longer tickets. Keep it equal to TICKET_MAX_LENGTH in the API. */
+export const TICKET_MAX_LENGTH = 2000;
 
 export class TicketApiError extends Error {
   readonly kind: ErrorKind;
@@ -33,6 +42,13 @@ function kindForStatus(status: number): ErrorKind {
   if (status === 422) return "invalid";
   if (status === 502) return "unavailable";
   return "unknown";
+}
+
+/** nginx sends 429 for too many tickets a minute, the API sends it for the daily limit. */
+async function kindFor(response: Response): Promise<ErrorKind> {
+  if (response.status !== 429) return kindForStatus(response.status);
+  const body = (await response.json().catch(() => null)) as { code?: unknown } | null;
+  return body?.code === "daily_limit" ? "daily_limit" : "too_fast";
 }
 
 function oneOf<T extends string>(value: unknown, allowed: T[]): T | undefined {
@@ -80,7 +96,7 @@ export function createTicketClient({ baseUrl = "", fetchFn }: Options = {}): Tic
 
       if (!response.ok) {
         throw new TicketApiError(
-          kindForStatus(response.status),
+          await kindFor(response),
           `The API answered with status ${response.status}.`,
           response.status,
         );

@@ -3,6 +3,7 @@ from enum import StrEnum
 
 from app.domain.errors import InvalidClassification
 
+TICKET_MAX_LENGTH = 2000
 SUMMARY_MAX_LENGTH = 300
 REPLY_MAX_LENGTH = 500
 

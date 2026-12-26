@@ -7,9 +7,12 @@ from fastapi.responses import JSONResponse
 
 from app.adapters.api.schemas import TicketRequest, TicketResponse
 from app.application.classify_ticket import ClassifyTicket
-from app.domain.errors import ClassificationFailed, InvalidTicketText
+from app.domain.errors import ClassificationFailed, DailyLimitReached, InvalidTicketText
 
 logger = logging.getLogger(__name__)
+
+# Everybody shares one login for now, so all usage is counted under one name.
+SHARED_USER = "committee"
 
 
 def create_app(use_case: ClassifyTicket) -> FastAPI:
@@ -37,7 +40,7 @@ def create_app(use_case: ClassifyTicket) -> FastAPI:
 
     @app.post("/ticket", response_model=TicketResponse)
     def post_ticket(body: TicketRequest) -> TicketResponse:
-        result = use_case.execute(body.text)
+        result = use_case.execute(body.text, user=SHARED_USER)
         return TicketResponse(
             ticket_priority=result.priority,
             ticket_summary=result.summary,
@@ -58,6 +61,13 @@ def create_app(use_case: ClassifyTicket) -> FastAPI:
         # The cause is logged by the adapter. Do not leak details to the caller.
         return JSONResponse(
             status_code=502, content={"detail": "The ticket could not be classified."}
+        )
+
+    @app.exception_handler(DailyLimitReached)
+    async def handle_daily_limit(_request: Request, error: DailyLimitReached) -> JSONResponse:
+        # nginx also answers 429 (too many per minute). The code tells the SPA which one it is.
+        return JSONResponse(
+            status_code=429, content={"detail": str(error), "code": "daily_limit"}
         )
 
     return app

@@ -9,6 +9,9 @@ services:
     ports:
       # Only for debugging from your Mac. The SPA reaches the API inside the Docker network.
       - "127.0.0.1:8001:8000"
+    volumes:
+      # Keeps the token counts when the container is replaced.
+      - usage-data:/data
     restart: unless-stopped
 
   spa:
@@ -22,3 +25,6 @@ services:
       api:
         condition: service_healthy
     restart: unless-stopped
+
+volumes:
+  usage-data:

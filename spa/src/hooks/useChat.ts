@@ -13,6 +13,8 @@ export interface Exchange {
 const ERROR_MESSAGES: Record<ErrorKind, string> = {
   invalid: "Please write a message first.",
   unavailable: "The ticket could not be classified. Please try again.",
+  too_fast: "You are sending messages too fast. Please wait a minute and try again.",
+  daily_limit: "The daily limit is reached. Please try again tomorrow.",
   network: "Cannot reach the server. Check that the API is running.",
   unknown: "Something went wrong. Please try again.",
 };
