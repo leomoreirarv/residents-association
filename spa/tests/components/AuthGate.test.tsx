@@ -2,12 +2,13 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { LoginError, type AuthClient, type User } from "../../src/api/authClient";
+import { LoginError, type AuthClient } from "../../src/api/authClient";
 import type { RenderGoogleButton } from "../../src/api/googleButton";
-import AuthGate from "../../src/components/AuthGate";
+import AuthGate, { type Session } from "../../src/components/AuthGate";
+import type { User } from "../../src/types";
 
-const ana: User = { email: "ana@example.com", role: "resident" };
-const ben: User = { email: "ben@example.com", role: "resident" };
+const ana: User = { email: "ana@example.com", role: "resident", isAdmin: false };
+const ben: User = { email: "ben@example.com", role: "resident", isAdmin: false };
 
 /** Stands in for Google's button. A click logs in at once, like a real one after the popup. */
 const fakeButton: RenderGoogleButton = async (parent, clientId, onCredential) => {
@@ -18,12 +19,13 @@ const fakeButton: RenderGoogleButton = async (parent, clientId, onCredential) =>
 };
 
 /** Stands in for the app. The counter shows if its state was kept. */
-function FakeApp({ onSessionEnded }: { onSessionEnded: () => void }) {
+function FakeApp({ user, onSessionEnded, onUserChanged }: Session) {
   const [count, setCount] = useState(0);
   return (
     <>
       <button onClick={() => setCount(count + 1)}>Count {count}</button>
       <button onClick={onSessionEnded}>End session</button>
+      <button onClick={onUserChanged}>Role: {user.role}</button>
     </>
   );
 }
@@ -38,7 +40,7 @@ function setup(overrides: Partial<AuthClient> = {}, renderButton = fakeButton) {
   };
   render(
     <AuthGate auth={auth} renderButton={renderButton}>
-      {(end) => <FakeApp onSessionEnded={end} />}
+      {(session) => <FakeApp {...session} />}
     </AuthGate>,
   );
   return { auth, user: userEvent.setup() };
@@ -102,6 +104,17 @@ describe("AuthGate", () => {
     await logIn(user);
 
     expect(await screen.findByRole("button", { name: "Count 0" })).toBeVisible();
+  });
+
+  it("learns about a new role and keeps the app", async () => {
+    const me = vi.fn().mockResolvedValueOnce(ana).mockResolvedValue({ ...ana, role: "treasurer" });
+    const { user } = setup({ me });
+    await user.click(await screen.findByRole("button", { name: "Count 0" }));
+
+    await user.click(screen.getByRole("button", { name: "Role: resident" }));
+
+    expect(await screen.findByRole("button", { name: "Role: treasurer" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Count 1" })).toBeVisible();
   });
 
   it("goes back to the login page after a log out", async () => {

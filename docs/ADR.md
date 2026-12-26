@@ -24,11 +24,15 @@ An ADR (Architecture Decision Record) says what we decided, why, and what it cos
 | [006](#adr-006-two-apps-on-flyio-with-a-private-api) | Two apps on Fly.io, with a private API | Accepted |
 | [007](#adr-007-shared-password-and-rate-limit-in-nginx) | Shared password and rate limit in nginx | Rate limit accepted, password superseded by 009 |
 | [008](#adr-008-limits-on-model-cost) | Limits on model cost | Accepted |
-| [009](#adr-009-google-login-for-approved-addresses-with-two-roles) | Google login for approved addresses, with two roles | Accepted |
+| [009](#adr-009-google-login-for-approved-addresses-with-two-roles) | Google login for approved addresses, with two roles | Accepted, the two roles are superseded by 013 |
 | [010](#adr-010-our-own-session-token-in-an-httponly-cookie) | Our own session token in an HttpOnly cookie | Accepted |
-| [011](#adr-011-sqlite-on-a-fly-volume) | SQLite on a Fly volume | Accepted |
+| [011](#adr-011-sqlite-on-a-fly-volume) | SQLite on a Fly volume | Accepted, "never the ticket text" is superseded by 012 |
+| [012](#adr-012-save-tickets-and-replies-in-the-same-sqlite-file) | Save tickets and replies in the same SQLite file | Accepted, not deployed yet |
+| [013](#adr-013-named-committee-roles-with-the-same-rights) | Named committee roles with the same rights | Accepted, not deployed yet |
+| [014](#adr-014-ticket-statuses-and-who-can-change-them) | Ticket statuses, and who can change them | Accepted, not deployed yet |
+| [015](#adr-015-an-admin-permission-and-a-members-page) | An admin permission and a Members page | Accepted, not deployed yet |
 
-Still open: [saving tickets and the committee dashboard](#not-decided-yet).
+Still open: [how long to keep tickets](#not-decided-yet).
 
 ---
 
@@ -169,7 +173,7 @@ Still open: [saving tickets and the committee dashboard](#not-decided-yet).
 ## ADR-009: Google login for approved addresses, with two roles
 
 - **Date:** 2026-12-26
-- **Status:** Accepted. Merged on 2026-12-26 in #5. Deployed on 2026-12-26, and the login works on the live site.
+- **Status:** Accepted. Merged on 2026-12-26 in #5. Deployed on 2026-12-26, and the login works on the live site. The two roles are superseded by ADR-013.
 
 **Context:** Limits per person need one login per person. Residents send tickets, and the committee will see and address them, so there are two levels of access.
 
@@ -209,7 +213,7 @@ Still open: [saving tickets and the committee dashboard](#not-decided-yet).
 ## ADR-011: SQLite on a Fly volume
 
 - **Date:** 2026-12-23
-- **Status:** Accepted. Merged on 2026-12-26 in #4 (usage) and #5 (accounts). Deployed on 2026-12-26.
+- **Status:** Accepted. Merged on 2026-12-26 in #4 (usage) and #5 (accounts). Deployed on 2026-12-26. "Never the ticket text" is superseded by ADR-012.
 
 **Context:** Token counts and approved addresses must survive a restart. The amount of data is very small.
 
@@ -222,15 +226,88 @@ Still open: [saving tickets and the committee dashboard](#not-decided-yet).
 - The volume must be created once, before the first deploy.
 - The file holds email addresses, which are personal data.
 
+## ADR-012: Save tickets and replies in the same SQLite file
+
+- **Date:** 2026-12-26
+- **Status:** Accepted. Not deployed yet.
+
+**Context:** The committee must see and answer tickets, and residents must follow them. Until now the app showed the answer and forgot the ticket.
+
+**Decision:** Save each ticket after the model has sorted it, in the SQLite file from ADR-011: the text, the model's answer, the sender's email address and the status. Replies from people go in a second table, with the role the author had at that moment. Replies do not go through the model.
+
+**Alternative not chosen:** a database server. At most 70 houses write tickets, so one file is enough and there is nothing more to manage.
+
+**Consequences:**
+
+- The file now holds what people wrote, which is personal data. The page tells the sender that the committee can read it. How long we keep it is [not decided yet](#not-decided-yet).
+- If the model fails, nothing is saved and the person must send the ticket again.
+- Replies cost no model tokens.
+- Tickets belong to the approved email address. If an address is removed and later approved for somebody else, that person sees the old tickets.
+- The list loads every ticket at once. That is fine for hundreds. For thousands it needs pages.
+
+## ADR-013: Named committee roles with the same rights
+
+- **Date:** 2026-12-26
+- **Status:** Accepted. Not deployed yet.
+
+**Context:** The committee has three posts: chairperson, treasurer and secretary. ADR-009 had only `resident` and `committee`.
+
+**Decision:** The roles are `resident`, `chair_person`, `treasurer` and `secretary`. The last three are the committee, and they have the same rights. There is no general `committee` role any more, so everybody on the committee has a named post. The names match the `responsible` values that the model picks.
+
+| | Resident | Committee roles |
+| --- | --- | --- |
+| Send a ticket | Yes | Yes |
+| See tickets | Only their own | All |
+| Reply | On their own tickets | On all tickets |
+| Change the status | No | Yes |
+
+**Consequences:**
+
+- Old `committee` accounts become `resident` when the new version starts, because we cannot know their post. They can still log in. An admin gives them their role on the Members page.
+- A new kind of committee member needs a change in the API and the SPA.
+- The rules are in one place, `app/application/tickets.py`. The SPA only hides what a person cannot use.
+- A resident who asks for somebody else's ticket gets "not found", so nobody can find out which tickets exist.
+- A resident sees the role of a committee member who replies, not their email address.
+- The app does not check that there is only one chairperson.
+
+## ADR-014: Ticket statuses, and who can change them
+
+- **Date:** 2026-12-26
+- **Status:** Accepted. Not deployed yet.
+
+**Context:** Residents want to follow a ticket, so it needs a status with clear words.
+
+**Decision:** A ticket starts as `new`. The committee can then choose `under_review`, `acting`, `postponed`, `rejected` or `closed`, in any order. Nobody can set it back to `new`. `rejected` and `closed` count as finished.
+
+**Consequences:**
+
+- A closed ticket can be opened again, and people can still reply on it. A reply does not change the status.
+- We save the current status and the time of the last change, not who changed it or the older statuses.
+- Nobody gets an email. People see a change when they open the page.
+
+## ADR-015: An admin permission and a Members page
+
+- **Date:** 2026-12-26
+- **Status:** Accepted. Not deployed yet.
+
+**Context:** Until now, only somebody with access to the server could approve people. Adding a committee member must be possible in the app, but not for everybody on the committee.
+
+**Decision:** An account can have an admin permission, separate from its role. An admin sees the Members page, and there adds people, picks one of the four roles, and removes people. Only the command `ra accounts admin EMAIL` makes somebody an admin or takes it away.
+
+**Alternative not chosen:** give a role, for example the chairperson, the right to manage members. Then the right moves with the post by accident, and a treasurer or secretary could give access to others.
+
+**Consequences:**
+
+- The admin permission gives no access to tickets. That still depends on the role. An admin can give themselves a committee role, so make only trusted people admin.
+- An admin cannot be removed on the page, so nobody can lock all the admins out.
+- After a person is removed, their session ends at once and their tickets stay.
+- We do not save who changed which role.
+
 ---
 
 ## Not decided yet
 
-**Saving tickets and the committee dashboard.** The committee needs to see tickets and address them. Today the app shows the answer and forgets the ticket. Before we build the dashboard, we need to decide:
-
-- where to save tickets, and whether SQLite is still enough
-- how long to keep them, because they can hold personal data
-- which states a ticket can have, and who can change them
+**How long to keep tickets.** They hold personal data, and today nothing deletes them. We need to decide how long a finished ticket stays, and who can delete one earlier.
 
 ## Template
 

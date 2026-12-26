@@ -56,6 +56,8 @@ describe("ticket client", () => {
 
   it.each([
     [401, "logged_out"],
+    [403, "not_allowed"],
+    [404, "not_found"],
     [422, "invalid"],
     [502, "unavailable"],
     [500, "unknown"],
@@ -130,4 +132,117 @@ describe("ticket client", () => {
     expect(error).toBeInstanceOf(TicketApiError);
     expect((error as TicketApiError).kind).toBe("unknown");
   });
+});
+
+describe("saved tickets", () => {
+  const ticket = {
+    id: 7,
+    status: "under_review",
+    text: "Water!",
+    created_by: "ben@example.com",
+    mine: false,
+    created_at: "2026-12-26T10:00:00Z",
+    updated_at: "2026-12-26T11:00:00Z",
+    classification: wireResponse,
+  };
+  const message = {
+    author: null,
+    author_role: "secretary",
+    mine: false,
+    text: "Which floor?",
+    created_at: "2026-12-26T11:00:00Z",
+  };
+  const detail = { ticket, messages: [message] };
+
+  it("lists the tickets", async () => {
+    const fetchFn = vi.fn().mockResolvedValue(jsonResponse([ticket]));
+
+    const [first] = await createTicketClient({ fetchFn }).list();
+
+    expect(fetchFn.mock.calls[0][0]).toBe("/tickets");
+    expect(first).toMatchObject({
+      id: 7,
+      status: "under_review",
+      createdBy: "ben@example.com",
+      createdAt: "2026-12-26T10:00:00Z",
+      updatedAt: "2026-12-26T11:00:00Z",
+      result: { summary: "Water leak in the car park." },
+    });
+  });
+
+  it.each([
+    ["open", "/tickets/7", "GET", undefined],
+    ["setStatus", "/tickets/7/status", "PUT", { status: "closed" }],
+    ["reply", "/tickets/7/messages", "POST", { text: "Hi" }],
+  ] as const)("%s calls %s", async (name, url, method, body) => {
+    const fetchFn = vi.fn().mockResolvedValue(jsonResponse(detail));
+    const client = createTicketClient({ fetchFn });
+
+    const result = await {
+      open: () => client.open(7),
+      setStatus: () => client.setStatus(7, "closed"),
+      reply: () => client.reply(7, "Hi"),
+    }[name]();
+
+    const [calledUrl, init] = fetchFn.mock.calls[0];
+    expect([calledUrl, init.method]).toEqual([url, method]);
+    expect(init.body && JSON.parse(init.body)).toEqual(body);
+    expect(result.messages).toEqual([
+      {
+        author: null,
+        authorRole: "secretary",
+        mine: false,
+        text: "Which floor?",
+        createdAt: "2026-12-26T11:00:00Z",
+      },
+    ]);
+  });
+
+  it.each([
+    { ticket: { ...ticket, status: "done" }, messages: [] },
+    { ticket, messages: [{ ...message, author_role: "king" }] },
+    { ticket },
+    null,
+  ])("rejects an unexpected shape %#", async (body) => {
+    const fetchFn = vi.fn().mockResolvedValue(jsonResponse(body));
+
+    await expect(createTicketClient({ fetchFn }).open(7)).rejects.toMatchObject({
+      kind: "unknown",
+    });
+  });
+});
+
+describe("members", () => {
+  const wire = { email: "sam@example.com", role: "secretary", is_admin: false };
+
+  it.each([
+    ["listMembers", "/members", "GET", undefined],
+    ["saveMember", "/members", "PUT", { email: "sam@example.com", role: "secretary" }],
+    ["removeMember", "/members/remove", "POST", { email: "eve@example.com" }],
+  ] as const)("%s calls %s", async (name, url, method, body) => {
+    const fetchFn = vi.fn().mockResolvedValue(jsonResponse([wire]));
+    const client = createTicketClient({ fetchFn });
+
+    const members = await {
+      listMembers: () => client.listMembers(),
+      saveMember: () => client.saveMember("sam@example.com", "secretary"),
+      removeMember: () => client.removeMember("eve@example.com"),
+    }[name]();
+
+    const [calledUrl, init] = fetchFn.mock.calls[0];
+    expect([calledUrl, init.method]).toEqual([url, method]);
+    expect(init.body && JSON.parse(init.body)).toEqual(body);
+    expect(members).toEqual([{ email: "sam@example.com", role: "secretary", isAdmin: false }]);
+  });
+
+  it.each([null, [{ ...wire, role: "committee" }], [{ email: "x", role: "secretary" }]])(
+    "rejects an unexpected shape %#",
+    async (body) => {
+      const fetchFn = vi.fn().mockResolvedValue(jsonResponse(body));
+
+      await expect(createTicketClient({ fetchFn }).listMembers()).rejects.toMatchObject({
+        kind: "unknown",
+      });
+    },
+  );
 });

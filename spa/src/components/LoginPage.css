@@ -21,7 +21,7 @@
   color: var(--muted);
 }
 .login__error {
-  color: #ff9b9b;
+  color: var(--error);
 }
 .login__button {
   min-height: 44px;

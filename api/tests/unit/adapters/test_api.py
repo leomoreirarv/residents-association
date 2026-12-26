@@ -7,12 +7,13 @@ from app.adapters.api.app import create_app
 from app.adapters.api.auth import current_user
 from app.application.classify_ticket import ClassifyTicket
 from app.application.ports import ClassifierAnswer
+from app.application.tickets import Tickets
 from app.application.token_budget import TokenBudget
 from app.domain.errors import ClassificationFailed
 from app.domain.ticket import CardType, Priority, Responsible, Sentiment, TicketClassification
 from app.domain.usage import TokenUsage
 from app.domain.user import Role, User
-from tests.unit.fakes import InMemoryUsageStore
+from tests.unit.fakes import InMemoryTicketStore, InMemoryUsageStore
 
 
 class StubClassifier:
@@ -41,7 +42,8 @@ def classification():
 def client_for(classifier, daily_limit=100_000) -> TestClient:
     """A client that is logged in as ana. The login itself is tested in test_api_auth.py."""
     budget = TokenBudget(InMemoryUsageStore(), daily_limit, daily_limit_per_user=daily_limit)
-    app = create_app(ClassifyTicket(classifier, budget), sessions=None, google_client_id="x")
+    tickets = Tickets(ClassifyTicket(classifier, budget), InMemoryTicketStore())
+    app = create_app(tickets, members=None, sessions=None, google_client_id="x")
     app.dependency_overrides[current_user] = lambda: User("ana@example.com", Role.RESIDENT)
     return TestClient(app)
 

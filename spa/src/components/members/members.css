@@ -1,0 +1,23 @@
+.panel {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+}
+.members__hint {
+  margin: 0;
+  color: var(--muted);
+}
+.members__field {
+  display: grid;
+  gap: 6px;
+}
+.members__email {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}

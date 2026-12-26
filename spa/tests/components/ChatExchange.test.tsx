@@ -39,7 +39,7 @@ describe("ChatExchange", () => {
     expect(container).toHaveTextContent("Water leak in the car park.");
     expect(container).toHaveTextContent("High priority");
     expect(container).toHaveTextContent("Negative");
-    expect(container).toHaveTextContent("Chair person");
+    expect(container).toHaveTextContent("Chairperson");
   });
 
   it("shows the card that matches the card type", () => {

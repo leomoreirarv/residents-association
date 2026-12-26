@@ -10,10 +10,12 @@ from app.adapters.auth.accounts import Accounts
 from app.adapters.auth.google import GoogleIdentity, GoogleUnavailable
 from app.adapters.auth.sessions import Sessions
 from app.application.classify_ticket import ClassifyTicket
+from app.application.members import Members
+from app.application.tickets import Tickets
 from app.application.token_budget import TokenBudget
 from app.domain.errors import ClassificationFailed
 from app.domain.user import Role, User
-from tests.unit.fakes import InMemoryUsageStore
+from tests.unit.fakes import InMemoryTicketStore, InMemoryUsageStore
 
 SECRET = "s" * 32
 
@@ -63,7 +65,7 @@ def google():
 @pytest.fixture
 def accounts(tmp_path):
     accounts = Accounts(str(tmp_path / "app.db"))
-    accounts.save(User("ana@example.com", Role.COMMITTEE))
+    accounts.save(User("ana@example.com", Role.SECRETARY))
     accounts.save(User("ben@example.com", Role.RESIDENT))
     return accounts
 
@@ -72,7 +74,8 @@ def accounts(tmp_path):
 def client(accounts, google, classifier, store):
     budget = TokenBudget(store, 100_000, daily_limit_per_user=100_000)
     app = create_app(
-        ClassifyTicket(classifier, budget),
+        Tickets(ClassifyTicket(classifier, budget), InMemoryTicketStore()),
+        Members(accounts),
         Sessions(accounts, google, secret=SECRET),
         google_client_id="ours.apps.googleusercontent.com",
     )
@@ -97,8 +100,12 @@ def test_login_gives_access_to_ticket_and_me(client, classifier):
     response = log_in(client)
 
     assert response.status_code == 200
-    assert response.json() == {"email": "ana@example.com", "role": "committee"}
-    assert client.get("/me").json() == {"email": "ana@example.com", "role": "committee"}
+    assert response.json() == {"email": "ana@example.com", "role": "secretary", "is_admin": False}
+    assert client.get("/me").json() == {
+        "email": "ana@example.com",
+        "role": "secretary",
+        "is_admin": False,
+    }
     send_ticket(client)
     assert classifier.calls == 1
 

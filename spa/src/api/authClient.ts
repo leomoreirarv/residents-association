@@ -1,9 +1,5 @@
-export type Role = "resident" | "committee";
-
-export interface User {
-  email: string;
-  role: Role;
-}
+import { toUser } from "../lib/roles";
+import type { User } from "../types";
 
 export type LoginErrorKind = "refused" | "not_approved" | "too_many" | "unavailable";
 
@@ -30,12 +26,6 @@ export interface AuthClient {
 
 interface Options {
   fetchFn?: typeof fetch;
-}
-
-function toUser(body: unknown): User | null {
-  const { email, role } = (body ?? {}) as Record<string, unknown>;
-  if (typeof email !== "string" || (role !== "resident" && role !== "committee")) return null;
-  return { email, role };
 }
 
 export function createAuthClient({ fetchFn }: Options = {}): AuthClient {

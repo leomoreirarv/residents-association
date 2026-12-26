@@ -54,7 +54,7 @@
   animation-delay: 0.4s;
 }
 .exchange__error {
-  color: #ff9b9b;
+  color: var(--error);
 }
 @keyframes blink {
   0%,

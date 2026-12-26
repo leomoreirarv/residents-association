@@ -15,7 +15,7 @@ const auth = createAuthClient();
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <AuthGate auth={auth} renderButton={renderGoogleButton}>
-      {(onSessionEnded) => <App client={client} onSessionEnded={onSessionEnded} />}
+      {(session) => <App client={client} {...session} />}
     </AuthGate>
   </StrictMode>,
 );

@@ -47,7 +47,7 @@ export default function ChatComposer({ disabled = false, onSend }: Props) {
             ? `${text.length} of ${TICKET_MAX_LENGTH} characters`
             : "Enter to send · Shift+Enter for a new line"}
         </span>
-        <button type="button" className="composer__send" disabled={!canSend} onClick={submit}>
+        <button type="button" className="button-main" disabled={!canSend} onClick={submit}>
           Send
         </button>
       </div>

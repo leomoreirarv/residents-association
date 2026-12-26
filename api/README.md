@@ -11,9 +11,12 @@ app/
   domain/         Pure rules: enums, TicketClassification, errors. No imports from other layers.
   application/    Use case (ClassifyTicket) and the port (TicketClassifier). Knows only the domain.
                   TokenBudget stops model calls when the daily tokens are used up.
+                  Members holds the rules of the admin area.
+                  Tickets saves them and holds the rules about who can see and do what.
   adapters/
     llm/          LangChain + Anthropic. Implements the port.
     auth/         Google token check, approved addresses (SQLite) and login tokens (JWT).
+    tickets/      SQLite. Saves the tickets and the replies.
     usage/        SQLite. Remembers the tokens of each user and day.
     api/          FastAPI. Calls the use case.
   config.py       Settings from .env
@@ -30,7 +33,7 @@ To replace FastAPI, write a new adapter that calls `ClassifyTicket.execute`.
 python3.12 -m venv .venv && source .venv/bin/activate
 python -m pip install -r requirements-dev.txt
 cp .env.example .env        # then add your key and AUTH_SECRET
-python -m app.accounts add ana@example.com --committee
+python -m app.accounts add ana@example.com --role chair_person
 uvicorn app.main:create --factory --reload --port 8001
 ```
 
@@ -38,7 +41,7 @@ The SPA in `../spa` expects the API on port 8001. Use another port if you prefer
 
 Then log in on the page. `/ticket` only works with a login, so there is no plain `curl` example.
 
-Response of `POST /ticket`:
+`POST /ticket` also saves the ticket. Response:
 
 ```json
 {
@@ -52,6 +55,21 @@ Response of `POST /ticket`:
 
 Errors: `401` without a valid login, `422` for an empty, invalid or too long text (2000 characters), `429` when the daily token limit is reached, `502` if the model call fails.
 
+## Tickets, statuses and replies
+
+| Call | What | Who |
+| --- | --- | --- |
+| `GET /tickets` | The list, newest first | Committee: all. Resident: their own. |
+| `GET /tickets/{id}` | One ticket with its messages | The same |
+| `POST /tickets/{id}/messages` | Reply, `{"text": "..."}` | The same |
+| `PUT /tickets/{id}/status` | Change the status, `{"status": "acting"}` | Committee only |
+
+Statuses: `new` (set by the app), `under_review`, `acting`, `postponed`, `rejected`, `closed`.
+
+Errors: `404` when the ticket does not exist or belongs to somebody else, `403` when a resident changes the status, `422` for a blank or too long reply (2000 characters) or an unknown status.
+
+The rules are in `app/application/tickets.py`. The tickets are in the same SQLite file as the accounts and hold personal data. Nothing deletes them yet.
+
 ## Login
 
 1. Google's button gives the page an ID token. The page sends it to `POST /login`.
@@ -60,15 +78,18 @@ Errors: `401` without a valid login, `422` for an empty, invalid or too long tex
 
 The first login ties the address to that Google account, by Google's permanent id. If the address moves to somebody else later, they do not get in. `remove` and `add` the address to start again.
 
-`POST /logout` removes the cookie. `GET /me` returns the address and role. `GET /config` returns the public client ID.
+`POST /logout` removes the cookie. `GET /me` returns the address, the role and if the person is an admin. `GET /config` returns the public client ID.
 
 An endpoint is protected when it has a `CurrentUser` argument. That is the route guard: FastAPI runs it before the endpoint, and it answers `401`.
 
-Each account has a role, `resident` or `committee`. No endpoint uses the role yet. It is there for the committee dashboard.
+Each account has a role: `resident`, `chair_person`, `treasurer` or `secretary`. The last three are the committee and have the same rights.
+
+An account can also be an **admin**, separate from its role. An admin manages the accounts on the Members page: `GET /members`, `PUT /members` with `{"email": "...", "role": "secretary"}`, and `POST /members/remove` with `{"email": "..."}`. Everybody else gets `403`. Only the command line can make somebody an admin.
 
 ```bash
 python -m app.accounts add ben@example.com    # a resident
-python -m app.accounts add ana@example.com --committee
+python -m app.accounts add ana@example.com --role chair_person   # also changes the role of an existing account
+python -m app.accounts admin ana@example.com                     # can open the Members page, --off takes it away
 python -m app.accounts list
 python -m app.accounts remove ben@example.com # ends their session at once
 ```

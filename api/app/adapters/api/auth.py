@@ -56,7 +56,7 @@ def auth_router(sessions: Sessions, google_client_id: str, cookie_secure: bool) 
             samesite="strict",  # not sent with requests that other websites start
         )
         logger.info("Login: role=%s", user.role)
-        return UserResponse(email=user.email, role=user.role)
+        return UserResponse.of(user)
 
     @router.post("/logout", status_code=204)
     def log_out(response: Response) -> None:
@@ -64,6 +64,6 @@ def auth_router(sessions: Sessions, google_client_id: str, cookie_secure: bool) 
 
     @router.get("/me", response_model=UserResponse)
     def me(user: CurrentUser) -> UserResponse:
-        return UserResponse(email=user.email, role=user.role)
+        return UserResponse.of(user)
 
     return router

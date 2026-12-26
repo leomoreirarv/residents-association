@@ -26,3 +26,23 @@ class ClassificationFailed(DomainError):
 
 class DailyLimitReached(DomainError):
     """The token budget for today is used up, for one user or for everybody."""
+
+
+class TicketNotFound(DomainError):
+    """The ticket does not exist, or this user must not know that it does."""
+
+
+class NotAllowed(DomainError):
+    """The user is known, but their role cannot do this."""
+
+
+class InvalidMessage(DomainError):
+    """The text of a reply is blank or too long."""
+
+
+class InvalidStatus(DomainError):
+    """A person cannot give a ticket this status."""
+
+
+class InvalidEmail(DomainError):
+    """The text is not an email address."""
