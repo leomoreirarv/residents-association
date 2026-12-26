@@ -1,0 +1,250 @@
+# Architecture Decision Records
+
+An ADR (Architecture Decision Record) says what we decided, why, and what it costs us. All the records are in this one file, in number order.
+
+**Rules**
+
+- Add a new record at the end, with the next number. Copy the [template](#template).
+- Do not rewrite an old decision. Add a new record, and mark the old one `Superseded by ADR-NNN`.
+- Update the status in the pull request that changes it.
+
+**Statuses**
+
+- `Proposed`: not decided yet.
+- `Accepted`: decided. If the code is not on `main` yet, the status says where it is.
+- `Superseded`: replaced by a newer record.
+
+| # | Decision | Status |
+| --- | --- | --- |
+| [001](#adr-001-layers-in-the-api) | Layers in the API | Accepted |
+| [002](#adr-002-langchain-with-structured-output) | LangChain with structured output | Accepted |
+| [003](#adr-003-the-model-picks-a-card-type-the-spa-owns-the-cards) | The model picks a card type, the SPA owns the cards | Accepted |
+| [004](#adr-004-react-and-typescript-for-the-spa) | React and TypeScript for the SPA | Accepted |
+| [005](#adr-005-docker-compose-for-local-runs) | Docker Compose for local runs | Accepted |
+| [006](#adr-006-two-apps-on-flyio-with-a-private-api) | Two apps on Fly.io, with a private API | Accepted |
+| [007](#adr-007-shared-password-and-rate-limit-in-nginx) | Shared password and rate limit in nginx | Accepted, password to be replaced by 009 |
+| [008](#adr-008-limits-on-model-cost) | Limits on model cost | Accepted, in open PR #4 |
+| [009](#adr-009-google-login-for-approved-addresses-with-two-roles) | Google login for approved addresses, with two roles | Accepted, in open PR #5 |
+| [010](#adr-010-our-own-session-token-in-an-httponly-cookie) | Our own session token in an HttpOnly cookie | Accepted, in open PR #5 |
+| [011](#adr-011-sqlite-on-a-fly-volume) | SQLite on a Fly volume | Accepted, in open PRs #4 and #5 |
+
+Still open: [saving tickets and the committee dashboard](#not-decided-yet).
+
+---
+
+## ADR-001: Layers in the API
+
+- **Date:** 2026-12-15
+- **Status:** Accepted
+
+**Context:** The API depends on two things that can change: the web framework and the model provider.
+
+**Decision:** Split the API into `domain`, `application` and `adapters`. Dependencies point inward. FastAPI and LangChain live only in adapters, and `main.py` is the only file that builds the real objects.
+
+**Consequences:**
+
+- We can replace the model provider or FastAPI with one new adapter.
+- Tests use fakes, so they need no network and no API key.
+- There are more files than a small API strictly needs.
+
+## ADR-002: LangChain with structured output
+
+- **Date:** 2026-12-15
+- **Status:** Accepted
+
+**Context:** The app needs fixed fields (priority, summary, responsible, sentiment, reply), not free text. Learning LangChain is also a goal of the project.
+
+**Decision:** Use a LangChain chain, `prompt | llm.with_structured_output(...)`, with Claude as the model. The model name is a setting (`ANTHROPIC_MODEL`). The domain checks the result again, for example the text lengths.
+
+**Consequences:**
+
+- The rest of the code gets typed data and never parses model text.
+- An answer that breaks a rule becomes a `502`, not a broken card.
+- LangChain is one more dependency for a single model call. We accept that because learning it is a goal.
+
+## ADR-003: The model picks a card type, the SPA owns the cards
+
+- **Date:** 2026-12-20
+- **Status:** Accepted
+
+**Context:** We want generative UI: the model influences what the resident sees.
+
+**Decision:** The model returns one `card_type`: `urgent`, `question`, `complaint` or `general`. If more than one fits, it uses the first in that order. The SPA maps the value to a React component. It works like a router where the model picks the route.
+
+**Alternative not chosen:** let the model write the HTML. Its output would then need cleaning before we could show it safely, and the design would change from answer to answer.
+
+**Consequences:**
+
+- The design stays in our components, and the model cannot inject markup.
+- A new card type needs a change in both the API and the SPA.
+- The API and the SPA must be deployed together when the list changes. The SPA treats an unknown value as an error.
+
+## ADR-004: React and TypeScript for the SPA
+
+- **Date:** 2026-12-20
+- **Status:** Accepted
+
+**Context:** The prototype page was written in Vue 3.
+
+**Decision:** Rewrite the SPA in React with TypeScript, built with Vite. The reason for leaving Vue was not written down at the time.
+
+**Consequences:**
+
+- The card map is a typed `Record<CardType, Component>`, so TypeScript reports a missing card.
+- The Vue code is gone from the repository, except in the git history.
+
+## ADR-005: Docker Compose for local runs
+
+- **Date:** 2026-12-20
+- **Status:** Accepted
+
+**Context:** The app has two parts that must run together, and the local setup should be close to production.
+
+**Decision:** Each folder has its own `Dockerfile`, and one `docker-compose.yml` at the root starts both. nginx serves the built SPA and forwards API calls. The API container runs as a normal user, and the API key is read when the container starts.
+
+**Consequences:**
+
+- One command starts everything, with the same images that Fly builds.
+- The browser sees one address, so we need no CORS setup.
+- Docker is optional. The API and the SPA still run without it.
+
+## ADR-006: Two apps on Fly.io, with a private API
+
+- **Date:** 2026-12-20
+- **Status:** Accepted
+
+**Context:** The app needs cheap hosting for a small committee. Every ticket costs a model call, so the API should not be open to the internet.
+
+**Decision:** Deploy two Fly apps. `ra-tickets-spa` is public. `ra-tickets-api` has no public address, and nginx in the SPA app reaches it over Fly's private network.
+
+**Alternatives not chosen:**
+
+- **Render, free plan:** no cost, but the plan for it needed a public API with CORS.
+- **Hetzner:** more expensive for this size.
+- **Checking the request's origin in the API:** a script can fake that header, so it does not protect the budget.
+
+**Consequences:**
+
+- Nobody can call the API directly from the internet.
+- The SPA machine stops when idle, so the first request takes a few seconds. The API machine stays on.
+- The API must listen on IPv6 for the private network and on IPv4 for Fly's health check. `app/serve.py` does this.
+
+## ADR-007: Shared password and rate limit in nginx
+
+- **Date:** 2026-12-20
+- **Status:** Accepted. ADR-009 will replace the password. The rate limit stays.
+
+**Context:** The first public version needed protection without building a login.
+
+**Decision:** nginx asks for one shared user name and password, and allows 6 tickets per minute for each client. The SPA container does not start without a password, unless `DISABLE_AUTH=1` is set for local use.
+
+**Consequences:**
+
+- It needed no application code.
+- We cannot tell people apart, or remove one person without changing the password for everybody.
+- The rate limit does not stop a slow, constant stream: about 8,600 tickets a day from one address. ADR-008 covers that.
+
+## ADR-008: Limits on model cost
+
+- **Date:** 2026-12-23
+- **Status:** Accepted. The code is in open pull request #4, and the limit per person is in #5. Not tested on Fly or with the real model.
+
+**Context:** One very long ticket, or many tickets, could run up the bill overnight. The association has at most 70 houses, so normal use is small.
+
+**Decision:** Use several limits, so that one failure does not remove them all.
+
+| Limit | Value | Where |
+| --- | --- | --- |
+| Ticket length | 2,000 characters | API and text box |
+| Model tokens per person | 40,000 a day, about 30 tickets | API |
+| Model tokens for everybody | 130,000 a day, about 100 tickets | API |
+| Money | EUR 50 a month, with an alert at about EUR 10 | Claude Console |
+
+**Consequences:**
+
+- The worst day should cost about $1. This and the ticket counts are estimates until we see real usage.
+- The Console limit works even if our code has a bug. It is set by hand, outside this repository.
+- On a very busy day, a resident can be told to come back tomorrow, even for an urgent ticket.
+
+## ADR-009: Google login for approved addresses, with two roles
+
+- **Date:** 2026-12-26
+- **Status:** Accepted. The code is in open pull request #5. The real Google button and Fly are not tested yet.
+
+**Context:** Limits per person need one login per person. Residents send tickets, and the committee will see and address them, so there are two levels of access.
+
+**Decision:** People log in with Google's button. The API checks Google's ID token and lets in only the email addresses we approved. Each account is `resident` or `committee`. The first login ties the address to that Google account.
+
+**Alternatives not chosen:**
+
+- **One shared login:** no limits per person, and removing one person affects everybody.
+- **Our own passwords:** this was built first, on 2026-12-23, and replaced before it was merged. Residents would have one more password, and we would have to store it safely.
+
+**Consequences:**
+
+- We store no passwords. Google's client secret is not used.
+- Every user needs a Google account.
+- Somebody must approve each address with the `ra accounts` command.
+- Both roles see the same page until the dashboard exists.
+- When the login works on the live site, we remove the shared password from ADR-007.
+
+## ADR-010: Our own session token in an HttpOnly cookie
+
+- **Date:** 2026-12-26
+- **Status:** Accepted. The code is in open pull request #5.
+
+**Context:** After the Google login, the API must recognise the person on every request.
+
+**Decision:** The API uses Google's token once, then signs its own token (a JWT) that lasts 8 hours. The token is in a cookie with `HttpOnly`, `Secure` and `SameSite=Strict`. The API reads the account and its role from the database on every request.
+
+**Alternative not chosen:** `localStorage`. Any script on the page can read it, so an injected script could steal the token.
+
+**Consequences:**
+
+- JavaScript cannot read the token, and the browser sends it without extra code.
+- Removing an account or changing its role works at once.
+- Changing `AUTH_SECRET` logs everybody out.
+- The page and the API must stay on the same address (see ADR-005 and ADR-006).
+
+## ADR-011: SQLite on a Fly volume
+
+- **Date:** 2026-12-23
+- **Status:** Accepted. The code is in open pull requests #4 (usage) and #5 (accounts). Not tested on Fly.
+
+**Context:** Token counts and approved addresses must survive a restart. The amount of data is very small.
+
+**Decision:** Keep both in one SQLite file, on a Fly volume called `ra_data`. Save counts for each person and day, never the ticket text.
+
+**Consequences:**
+
+- There is no database server to manage.
+- The API must run on **one machine**. A Fly volume belongs to one machine, and the daily limit also counts running tickets in memory. A second machine would need a new decision.
+- The volume must be created once, before the first deploy.
+- The file holds email addresses, which are personal data.
+
+---
+
+## Not decided yet
+
+**Saving tickets and the committee dashboard.** The committee needs to see tickets and address them. Today the app shows the answer and forgets the ticket. Before we build the dashboard, we need to decide:
+
+- where to save tickets, and whether SQLite is still enough
+- how long to keep them, because they can hold personal data
+- which states a ticket can have, and who can change them
+
+## Template
+
+```markdown
+## ADR-NNN: Short title
+
+- **Date:** YYYY-MM-DD
+- **Status:** Proposed
+
+**Context:** What problem do we have, and what limits our choice?
+
+**Decision:** What do we do?
+
+**Alternatives not chosen:** What else did we consider, and why not?
+
+**Consequences:** What gets easier, and what gets harder?
+```
