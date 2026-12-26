@@ -20,5 +20,5 @@ class Settings(BaseSettings):
     daily_token_limit: PositiveInt = 130_000
     # The same for one person. About 30 normal tickets.
     daily_token_limit_per_user: PositiveInt = 40_000
-    # One SQLite file for the accounts and the usage counts.
+    # One SQLite file for the accounts, the usage counts and the tickets.
     database_path: str = DEFAULT_DATABASE_PATH

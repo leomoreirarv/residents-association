@@ -1,4 +1,5 @@
-export type Role = "resident" | "committee";
+import { ROLES } from "../lib/roles";
+import type { Role } from "../types";
 
 export interface User {
   email: string;
@@ -33,8 +34,9 @@ interface Options {
 }
 
 function toUser(body: unknown): User | null {
-  const { email, role } = (body ?? {}) as Record<string, unknown>;
-  if (typeof email !== "string" || (role !== "resident" && role !== "committee")) return null;
+  const { email, role: value } = (body ?? {}) as Record<string, unknown>;
+  const role = ROLES.find((item) => item === value);
+  if (typeof email !== "string" || !role) return null;
   return { email, role };
 }
 

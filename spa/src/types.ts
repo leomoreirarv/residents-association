@@ -13,3 +13,41 @@ export interface TicketResult {
   cardType: CardType;
   reply: string;
 }
+
+export type Role = "resident" | "chair_person" | "treasurer" | "secretary" | "committee";
+
+/** A ticket starts as "new". The committee picks the others. */
+export type TicketStatus =
+  | "new"
+  | "under_review"
+  | "acting"
+  | "postponed"
+  | "rejected"
+  | "closed";
+
+export interface SavedTicket {
+  id: number;
+  status: TicketStatus;
+  text: string;
+  /** Email address of the person who sent it. */
+  createdBy: string;
+  /** Sent by the person who is logged in. */
+  mine: boolean;
+  createdAt: string;
+  updatedAt: string;
+  result: TicketResult;
+}
+
+export interface Message {
+  /** null when a resident reads a message from the committee. */
+  author: string | null;
+  authorRole: Role;
+  mine: boolean;
+  text: string;
+  createdAt: string;
+}
+
+export interface TicketDetail {
+  ticket: SavedTicket;
+  messages: Message[];
+}

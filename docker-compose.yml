@@ -13,7 +13,7 @@ services:
       # Only for debugging from your Mac. The SPA reaches the API inside the Docker network.
       - "127.0.0.1:8001:8000"
     volumes:
-      # Keeps the accounts and token counts when the container is replaced.
+      # Keeps the accounts, token counts and tickets when the container is replaced.
       - usage-data:/data
     restart: unless-stopped
 

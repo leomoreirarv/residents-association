@@ -16,6 +16,8 @@ const ERROR_MESSAGES: Record<ErrorKind, string> = {
   logged_out: "This message was not sent, because you were logged out.",
   too_fast: "You are sending messages too fast. Please wait a minute and try again.",
   daily_limit: "The daily limit is reached. Please try again tomorrow.",
+  not_allowed: "Your account cannot send tickets.",
+  not_found: "Something went wrong. Please try again.",
   network: "Cannot reach the server. Check that the API is running.",
   unknown: "Something went wrong. Please try again.",
 };

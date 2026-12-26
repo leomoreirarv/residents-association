@@ -1,6 +1,8 @@
+from datetime import datetime
+
 from pydantic import BaseModel, Field, field_validator
 
-from app.domain.ticket import CardType, Priority, Responsible, Sentiment
+from app.domain.ticket import CardType, Priority, Responsible, Sentiment, TicketStatus
 from app.domain.user import Role
 
 
@@ -22,6 +24,40 @@ class TicketResponse(BaseModel):
     ticket_sentiment: Sentiment
     ticket_card_type: CardType
     ticket_reply: str
+
+
+class SavedTicketResponse(BaseModel):
+    id: int
+    status: TicketStatus
+    text: str
+    created_by: str
+    mine: bool
+    created_at: datetime
+    updated_at: datetime
+    classification: TicketResponse
+
+
+class MessageResponse(BaseModel):
+    # None when a resident reads a message from the committee.
+    author: str | None
+    author_role: Role
+    mine: bool
+    text: str
+    created_at: datetime
+
+
+class TicketDetailResponse(BaseModel):
+    ticket: SavedTicketResponse
+    messages: list[MessageResponse]
+
+
+class StatusRequest(BaseModel):
+    status: TicketStatus
+
+
+class MessageRequest(BaseModel):
+    # The use case checks blank and too long texts.
+    text: str
 
 
 class LoginRequest(BaseModel):

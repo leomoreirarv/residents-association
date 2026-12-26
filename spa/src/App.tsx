@@ -1,17 +1,32 @@
-import type { TicketClient } from "./api/ticketClient";
+import { useState } from "react";
+import type { User } from "./api/authClient";
+import type { SavedTicketsClient, TicketClient } from "./api/ticketClient";
 import ChatComposer from "./components/ChatComposer";
 import ChatExchange from "./components/ChatExchange";
+import TicketsPage from "./components/tickets/TicketsPage";
 import { useChat } from "./hooks/useChat";
+import { isCommittee } from "./lib/roles";
 import "./App.css";
 
 interface Props {
   /** The client comes from outside (see main.tsx), so tests can pass a fake one. */
-  client: TicketClient;
+  client: TicketClient & SavedTicketsClient;
+  user: User;
   onSessionEnded: () => void;
 }
 
-export default function App({ client, onSessionEnded }: Props) {
+type View = "write" | "tickets";
+
+export default function App({ client, user, onSessionEnded }: Props) {
+  const committee = isCommittee(user.role);
+  const [view, setView] = useState<View>(committee ? "tickets" : "write");
   const { exchanges, isSending, send } = useChat(client, onSessionEnded);
+
+  const tabs: [View, string][] = [
+    ["write", "New ticket"],
+    ["tickets", committee ? "All tickets" : "My tickets"],
+  ];
+  if (committee) tabs.reverse();
 
   return (
     <main className="app">
@@ -19,22 +34,44 @@ export default function App({ client, onSessionEnded }: Props) {
         <h1 className="app__title">
           <span className="app__logo" aria-hidden="true"></span>RA Assistant
         </h1>
-        <p className="app__subtitle">
-          Tell the Residents Association what is on your mind. I will sort your message and
-          write a short reply.
-        </p>
+        <nav className="app__nav" aria-label="Pages">
+          {tabs.map(([name, label]) => (
+            <button
+              key={name}
+              type="button"
+              className="button"
+              aria-current={view === name ? "page" : undefined}
+              onClick={() => setView(name)}
+            >
+              {label}
+            </button>
+          ))}
+        </nav>
       </header>
 
-      <ChatComposer disabled={isSending} onSend={send} />
+      {/* Hidden, not removed, so the text and the answers are still there after a look at the tickets. */}
+      <div className="app__view" hidden={view !== "write"}>
+        <p className="app__subtitle">
+          Tell the Residents Association what is on your mind. I will sort your message and write a
+          short reply. The committee can read your ticket and see your email address.
+        </p>
 
-      <section className="app__exchanges" aria-live="polite" aria-label="Conversation">
-        {exchanges.length === 0 && (
-          <p className="app__empty">Write a message above and the answer will appear here.</p>
-        )}
-        {exchanges.map((exchange) => (
-          <ChatExchange key={exchange.id} exchange={exchange} />
-        ))}
-      </section>
+        <ChatComposer disabled={isSending} onSend={send} />
+
+        <section className="app__exchanges" aria-live="polite" aria-label="Conversation">
+          {exchanges.length === 0 && (
+            <p className="app__empty">Write a message above and the answer will appear here.</p>
+          )}
+          {exchanges.map((exchange) => (
+            <ChatExchange key={exchange.id} exchange={exchange} />
+          ))}
+        </section>
+      </div>
+
+      {/* Mounted again on each visit, so the list is always fresh. */}
+      {view === "tickets" && (
+        <TicketsPage client={client} committee={committee} onSessionEnded={onSessionEnded} />
+      )}
     </main>
   );
 }

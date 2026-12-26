@@ -40,7 +40,7 @@ docker compose up --build
 In a second terminal, approve your Google address:
 
 ```bash
-docker compose exec api ra accounts add ana@example.com --committee
+docker compose exec api ra accounts add ana@example.com --role chair_person
 ```
 
 | Address | What |
@@ -54,8 +54,8 @@ How it works:
 
 - `api/Dockerfile` builds the Python service. The API key is read from `api/.env` when the container starts. It is not copied into the image.
 - `spa/Dockerfile` builds the React app with Node, then serves the files with nginx. Node is not in the final image.
-- nginx forwards `/ticket`, `/login`, `/logout`, `/me` and `/config` to the API inside the Docker network, so the browser needs no CORS setup.
-- The accounts and token counts are in the `usage-data` volume. `docker compose down` keeps it, `docker compose down -v` deletes it.
+- nginx forwards `/ticket`, `/tickets`, `/login`, `/logout`, `/me` and `/config` to the API inside the Docker network, so the browser needs no CORS setup.
+- The accounts, token counts and tickets are in the `usage-data` volume. `docker compose down` keeps it, `docker compose down -v` deletes it.
 - Compose starts the SPA only after the API passes its health check.
 
 Docker is optional. The quick start above still works without it.
@@ -92,15 +92,15 @@ fly volumes create ra_data --region lhr --size 1 --app ra-tickets-api
 fly deploy --ha=false
 ```
 
-`AUTH_SECRET` signs the login tokens. You never need to see it. The volume is a small disk that keeps the approved addresses and token counts between deploys. Create it only once.
+`AUTH_SECRET` signs the login tokens. You never need to see it. The volume is a small disk that keeps the approved addresses, token counts and tickets between deploys. Create it only once.
 
 Approve the first person:
 
 ```bash
-fly ssh console --app ra-tickets-api -C "ra accounts add ana@example.com --committee"
+fly ssh console --app ra-tickets-api -C "ra accounts add ana@example.com --role chair_person"
 ```
 
-Leave out `--committee` for a resident. `ra accounts list` and `ra accounts remove EMAIL` work the same way.
+The committee roles are `chair_person`, `treasurer`, `secretary` and `committee` (no named post). Leave out `--role` for a resident. Run it again to change a role. `ra accounts list` and `ra accounts remove EMAIL` work the same way.
 
 **2. The SPA**
 

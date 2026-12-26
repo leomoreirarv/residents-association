@@ -178,8 +178,7 @@ def test_invalid_model_output_is_logged_as_an_error(caplog):
         LangChainTicketClassifier(chain).classify("Long ticket")
 
     assert any(
-        r.levelno >= logging.ERROR and "invalid" in r.getMessage().lower()
-        for r in caplog.records
+        r.levelno >= logging.ERROR and "invalid" in r.getMessage().lower() for r in caplog.records
     )
 
 

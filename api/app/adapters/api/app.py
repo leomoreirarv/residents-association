@@ -5,17 +5,25 @@ from collections.abc import Awaitable, Callable
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 
-from app.adapters.api.auth import CurrentUser, auth_router
-from app.adapters.api.schemas import TicketRequest, TicketResponse
+from app.adapters.api.auth import auth_router
+from app.adapters.api.tickets import tickets_router
 from app.adapters.auth.sessions import Sessions
-from app.application.classify_ticket import ClassifyTicket
-from app.domain.errors import ClassificationFailed, DailyLimitReached, InvalidTicketText
+from app.application.tickets import Tickets
+from app.domain.errors import (
+    ClassificationFailed,
+    DailyLimitReached,
+    InvalidMessage,
+    InvalidStatus,
+    InvalidTicketText,
+    NotAllowed,
+    TicketNotFound,
+)
 
 logger = logging.getLogger(__name__)
 
 
 def create_app(
-    use_case: ClassifyTicket,
+    tickets: Tickets,
     sessions: Sessions,
     google_client_id: str,
     cookie_secure: bool = True,
@@ -23,6 +31,7 @@ def create_app(
     app = FastAPI(title="RA Ticket Classifier")
     app.state.sessions = sessions
     app.include_router(auth_router(sessions, google_client_id, cookie_secure))
+    app.include_router(tickets_router(tickets))
 
     @app.middleware("http")
     async def log_requests(
@@ -44,21 +53,19 @@ def create_app(
         )
         return response
 
-    @app.post("/ticket", response_model=TicketResponse)
-    def post_ticket(body: TicketRequest, user: CurrentUser) -> TicketResponse:
-        result = use_case.execute(body.text, user=user.email)
-        return TicketResponse(
-            ticket_priority=result.priority,
-            ticket_summary=result.summary,
-            ticket_responsible=result.responsible,
-            ticket_sentiment=result.sentiment,
-            ticket_card_type=result.card_type,
-            ticket_reply=result.reply,
-        )
-
     @app.exception_handler(InvalidTicketText)
-    async def handle_invalid_text(_request: Request, error: InvalidTicketText) -> JSONResponse:
+    @app.exception_handler(InvalidMessage)
+    @app.exception_handler(InvalidStatus)
+    async def handle_invalid_input(_request: Request, error: Exception) -> JSONResponse:
         return JSONResponse(status_code=422, content={"detail": str(error)})
+
+    @app.exception_handler(TicketNotFound)
+    async def handle_not_found(_request: Request, error: TicketNotFound) -> JSONResponse:
+        return JSONResponse(status_code=404, content={"detail": str(error)})
+
+    @app.exception_handler(NotAllowed)
+    async def handle_not_allowed(_request: Request, error: NotAllowed) -> JSONResponse:
+        return JSONResponse(status_code=403, content={"detail": str(error)})
 
     @app.exception_handler(ClassificationFailed)
     async def handle_classification_failed(

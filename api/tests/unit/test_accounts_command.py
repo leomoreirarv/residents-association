@@ -22,7 +22,7 @@ def test_approves_residents_and_committee_members(path, capsys):
         User("ben@example.com", Role.RESIDENT),
     ]
     command.main(["list"])
-    assert "committee   ana@example.com" in capsys.readouterr().out
+    assert "committee     ana@example.com" in capsys.readouterr().out
 
 
 def test_adding_again_changes_the_role_and_keeps_the_google_account(path):
@@ -48,3 +48,27 @@ def test_removes_an_address(path):
 def test_rejects_typing_mistakes(path, email):
     with pytest.raises(SystemExit):
         command.main(["add", email])
+
+
+@pytest.mark.parametrize("role", ["chair_person", "treasurer", "secretary", "committee"])
+def test_gives_each_committee_role(path, role):
+    command.main(["add", "ana@example.com", "--role", role])
+
+    [ana] = Accounts(path).all()
+    assert ana.role == role
+    assert ana.role.is_committee
+
+
+def test_moves_a_committee_account_to_a_named_role(path):
+    command.main(["add", "ana@example.com", "--committee"])
+    Accounts(path).log_in(GoogleIdentity("g-ana", "ana@example.com"))
+
+    command.main(["add", "ana@example.com", "--role", "chair_person"])
+
+    assert Accounts(path).by_google_id("g-ana").role is Role.CHAIR_PERSON
+
+
+def test_rejects_an_unknown_role(path):
+    with pytest.raises(SystemExit):
+        command.main(["add", "ana@example.com", "--role", "king"])
+    assert Accounts(path).all() == []

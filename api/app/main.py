@@ -12,8 +12,10 @@ from app.adapters.auth.accounts import Accounts
 from app.adapters.auth.google import GoogleVerifier
 from app.adapters.auth.sessions import Sessions
 from app.adapters.llm.anthropic_factory import create_anthropic_classifier
+from app.adapters.tickets.sqlite_store import SqliteTicketStore
 from app.adapters.usage.sqlite_store import SqliteUsageStore
 from app.application.classify_ticket import ClassifyTicket
+from app.application.tickets import Tickets
 from app.application.token_budget import TokenBudget
 from app.config import Settings
 from app.logging_config import configure_logging
@@ -42,7 +44,7 @@ def create() -> FastAPI:
         secret=settings.auth_secret.get_secret_value(),
     )
     return create_app(
-        ClassifyTicket(classifier, budget),
+        Tickets(ClassifyTicket(classifier, budget), SqliteTicketStore(settings.database_path)),
         sessions,
         google_client_id=settings.google_client_id,
         cookie_secure=settings.cookie_secure,

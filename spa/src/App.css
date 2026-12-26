@@ -7,7 +7,7 @@
 }
 .app__header {
   display: grid;
-  gap: 8px;
+  gap: 16px;
 }
 .app__title {
   display: flex;
@@ -24,6 +24,23 @@
   border-radius: 5px;
   background: linear-gradient(135deg, var(--accent), var(--accent-2));
   box-shadow: 0 0 18px var(--accent-ring);
+}
+.app__nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.app__nav [aria-current="page"] {
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
+}
+.app__view {
+  display: grid;
+  gap: 24px;
+}
+/* "display: grid" would win over the hidden attribute. */
+.app__view[hidden] {
+  display: none;
 }
 .app__subtitle {
   margin: 0;

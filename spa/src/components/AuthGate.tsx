@@ -8,7 +8,7 @@ interface Props {
   auth: AuthClient;
   renderButton: RenderGoogleButton;
   /** Renders the app. Call onSessionEnded when the API answers 401. */
-  children: (onSessionEnded: () => void) => ReactNode;
+  children: (user: User, onSessionEnded: () => void) => ReactNode;
 }
 
 type State =
@@ -84,11 +84,11 @@ export default function AuthGate({ auth, renderButton, children }: Props) {
         <div className="gate__bar">
           {logOutFailed && <span role="alert">Log out failed. Please try again.</span>}
           <span>{state.user.email}</span>
-          <button type="button" className="gate__logout" onClick={logOut}>
+          <button type="button" className="button gate__logout" onClick={logOut}>
             Log out
           </button>
         </div>
-        {children(onSessionEnded)}
+        {children(state.user, onSessionEnded)}
       </div>
     </>
   );

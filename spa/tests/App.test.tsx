@@ -1,9 +1,12 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import type { TicketClient } from "../src/api/ticketClient";
+import type { User } from "../src/api/authClient";
 import App from "../src/App";
 import type { TicketResult } from "../src/types";
+import { fakeClient, savedTicket } from "./fakes";
+
+const resident: User = { email: "ben@example.com", role: "resident" };
 
 const result: TicketResult = {
   priority: "low",
@@ -22,16 +25,16 @@ async function writeAndSend(text: string) {
 
 describe("App", () => {
   it("shows an empty state before the first message", () => {
-    const client: TicketClient = { classify: vi.fn() };
+    const client = fakeClient({ classify: vi.fn() });
 
-    render(<App client={client} onSessionEnded={vi.fn()} />);
+    render(<App client={client} user={resident} onSessionEnded={vi.fn()} />);
 
     expect(screen.getByText(/Write a message/)).toBeInTheDocument();
   });
 
   it("sends the message and shows the response underneath the form", async () => {
-    const client: TicketClient = { classify: vi.fn().mockResolvedValue(result) };
-    const { container } = render(<App client={client} onSessionEnded={vi.fn()} />);
+    const client = fakeClient({ classify: vi.fn().mockResolvedValue(result) });
+    const { container } = render(<App client={client} user={resident} onSessionEnded={vi.fn()} />);
 
     await writeAndSend("The bench is broken");
 
@@ -46,10 +49,10 @@ describe("App", () => {
   });
 
   it("shows the card for the card type the API returned", async () => {
-    const client: TicketClient = {
+    const client = fakeClient({
       classify: vi.fn().mockResolvedValue({ ...result, cardType: "urgent" }),
-    };
-    render(<App client={client} onSessionEnded={vi.fn()} />);
+    });
+    render(<App client={client} user={resident} onSessionEnded={vi.fn()} />);
 
     await writeAndSend("Water everywhere");
 
@@ -57,11 +60,43 @@ describe("App", () => {
   });
 
   it("shows an error when the API fails", async () => {
-    const client: TicketClient = { classify: vi.fn().mockRejectedValue(new Error("boom")) };
-    render(<App client={client} onSessionEnded={vi.fn()} />);
+    const client = fakeClient({ classify: vi.fn().mockRejectedValue(new Error("boom")) });
+    render(<App client={client} user={resident} onSessionEnded={vi.fn()} />);
 
     await writeAndSend("Hello");
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong");
   });
+
+  it("shows a resident their own tickets and keeps the conversation", async () => {
+    const client = fakeClient({
+      classify: vi.fn().mockResolvedValue(result),
+      list: vi.fn().mockResolvedValue([savedTicket()]),
+    });
+    const user = userEvent.setup();
+    render(<App client={client} user={resident} onSessionEnded={vi.fn()} />);
+    await writeAndSend("The bench is broken");
+
+    await user.click(screen.getByRole("button", { name: "My tickets" }));
+    expect(await screen.findByText("Water leak.")).toBeVisible();
+    expect(screen.getByText("That is great to hear!")).not.toBeVisible();
+
+    await user.click(screen.getByRole("button", { name: "New ticket" }));
+    expect(screen.getByText("That is great to hear!")).toBeVisible();
+  });
+
+  it.each(["chair_person", "treasurer", "secretary", "committee"] as const)(
+    "opens on all tickets for the role %s",
+    async (role) => {
+      const client = fakeClient({ list: vi.fn().mockResolvedValue([savedTicket()]) });
+
+      render(<App client={client} user={{ ...resident, role }} onSessionEnded={vi.fn()} />);
+
+      expect(await screen.findByText("Water leak.")).toBeVisible();
+      expect(screen.getByRole("button", { name: "All tickets" })).toHaveAttribute(
+        "aria-current",
+        "page",
+      );
+    },
+  );
 });

@@ -38,7 +38,7 @@ function setup(overrides: Partial<AuthClient> = {}, renderButton = fakeButton) {
   };
   render(
     <AuthGate auth={auth} renderButton={renderButton}>
-      {(end) => <FakeApp onSessionEnded={end} />}
+      {(_user, end) => <FakeApp onSessionEnded={end} />}
     </AuthGate>,
   );
   return { auth, user: userEvent.setup() };

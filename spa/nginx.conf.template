@@ -54,7 +54,8 @@ server {
         proxy_pass $api_upstream;
     }
 
-    location ~ ^/(me|logout|config)$ {
+    # Saved tickets. These cost no model call, so the ticket limit above does not apply.
+    location ~ ^/(me|logout|config|tickets|tickets/[0-9]+|tickets/[0-9]+/(status|messages))$ {
         proxy_pass $api_upstream;
     }
 

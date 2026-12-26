@@ -10,10 +10,11 @@ from app.adapters.auth.accounts import Accounts
 from app.adapters.auth.google import GoogleIdentity, GoogleUnavailable
 from app.adapters.auth.sessions import Sessions
 from app.application.classify_ticket import ClassifyTicket
+from app.application.tickets import Tickets
 from app.application.token_budget import TokenBudget
 from app.domain.errors import ClassificationFailed
 from app.domain.user import Role, User
-from tests.unit.fakes import InMemoryUsageStore
+from tests.unit.fakes import InMemoryTicketStore, InMemoryUsageStore
 
 SECRET = "s" * 32
 
@@ -72,7 +73,7 @@ def accounts(tmp_path):
 def client(accounts, google, classifier, store):
     budget = TokenBudget(store, 100_000, daily_limit_per_user=100_000)
     app = create_app(
-        ClassifyTicket(classifier, budget),
+        Tickets(ClassifyTicket(classifier, budget), InMemoryTicketStore()),
         Sessions(accounts, google, secret=SECRET),
         google_client_id="ours.apps.googleusercontent.com",
     )

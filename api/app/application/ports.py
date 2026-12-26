@@ -1,7 +1,7 @@
-from datetime import date
+from datetime import date, datetime
 from typing import NamedTuple, Protocol
 
-from app.domain.ticket import TicketClassification
+from app.domain.ticket import Message, Ticket, TicketClassification, TicketStatus
 from app.domain.usage import TokenUsage
 
 
@@ -27,3 +27,25 @@ class UsageStore(Protocol):
     def total(self, day: date) -> int: ...
 
     def total_for(self, day: date, user: str) -> int: ...
+
+
+class TicketStore(Protocol):
+    """Port: saves the tickets and the messages people write on them."""
+
+    def add(
+        self, created_by: str, text: str, classification: TicketClassification, now: datetime
+    ) -> Ticket: ...
+
+    def get(self, ticket_id: int) -> Ticket | None: ...
+
+    def all(self, created_by: str | None = None) -> list[Ticket]:
+        """Newest first. With created_by, only the tickets of that person."""
+        ...
+
+    def set_status(self, ticket_id: int, status: TicketStatus, now: datetime) -> None: ...
+
+    def add_message(self, ticket_id: int, message: Message) -> None: ...
+
+    def messages(self, ticket_id: int) -> list[Message]:
+        """Oldest first."""
+        ...

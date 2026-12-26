@@ -38,28 +38,3 @@
   color: var(--muted);
   font-size: 0.78rem;
 }
-.composer__send {
-  background: linear-gradient(135deg, var(--accent), var(--accent-2));
-  border: 0;
-  border-radius: 10px;
-  padding: 9px 22px;
-  color: #0b0d12;
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-  transition: transform 0.1s, filter 0.15s, opacity 0.15s;
-}
-.composer__send:hover:not(:disabled) {
-  filter: brightness(1.1);
-}
-.composer__send:active:not(:disabled) {
-  transform: translateY(1px);
-}
-.composer__send:focus-visible {
-  outline: 2px solid var(--text);
-  outline-offset: 2px;
-}
-.composer__send:disabled {
-  opacity: 0.35;
-  cursor: not-allowed;
-}
