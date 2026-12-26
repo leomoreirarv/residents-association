@@ -5,7 +5,7 @@
 | `api/` | FastAPI + LangChain service. `POST /ticket` sorts a message and writes a short reply. |
 | `spa/` | React chat page (dark mode) that calls the API. It shows a card for each ticket type. |
 
-Each folder has its own README and its own tests. The reasons behind the design are in [docs/ADR.md](docs/ADR.md).
+Each folder has its own README and its own tests. The technical decisions are in [docs/ADR.md](docs/ADR.md), and how the screens should look is in [docs/DESIGN.md](docs/DESIGN.md).
 
 ## Quick start
 
