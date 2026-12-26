@@ -25,4 +25,4 @@ class ClassificationFailed(DomainError):
 
 
 class DailyLimitReached(DomainError):
-    """The token budget for today is used up."""
+    """The token budget for today is used up, for one user or for everybody."""

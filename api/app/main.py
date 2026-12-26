@@ -8,6 +8,9 @@ import logging
 from fastapi import FastAPI
 
 from app.adapters.api.app import create_app
+from app.adapters.auth.accounts import Accounts
+from app.adapters.auth.google import GoogleVerifier
+from app.adapters.auth.sessions import Sessions
 from app.adapters.llm.anthropic_factory import create_anthropic_classifier
 from app.adapters.usage.sqlite_store import SqliteUsageStore
 from app.application.classify_ticket import ClassifyTicket
@@ -29,6 +32,18 @@ def create() -> FastAPI:
         model=settings.anthropic_model,
     )
     budget = TokenBudget(
-        SqliteUsageStore(settings.database_path), daily_limit=settings.daily_token_limit
+        SqliteUsageStore(settings.database_path),
+        daily_limit=settings.daily_token_limit,
+        daily_limit_per_user=settings.daily_token_limit_per_user,
     )
-    return create_app(ClassifyTicket(classifier, budget))
+    sessions = Sessions(
+        Accounts(settings.database_path),
+        GoogleVerifier(settings.google_client_id),
+        secret=settings.auth_secret.get_secret_value(),
+    )
+    return create_app(
+        ClassifyTicket(classifier, budget),
+        sessions,
+        google_client_id=settings.google_client_id,
+        cookie_secure=settings.cookie_secure,
+    )

@@ -5,18 +5,24 @@ from collections.abc import Awaitable, Callable
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 
+from app.adapters.api.auth import CurrentUser, auth_router
 from app.adapters.api.schemas import TicketRequest, TicketResponse
+from app.adapters.auth.sessions import Sessions
 from app.application.classify_ticket import ClassifyTicket
 from app.domain.errors import ClassificationFailed, DailyLimitReached, InvalidTicketText
 
 logger = logging.getLogger(__name__)
 
-# Everybody shares one login for now, so all usage is counted under one name.
-SHARED_USER = "committee"
 
-
-def create_app(use_case: ClassifyTicket) -> FastAPI:
+def create_app(
+    use_case: ClassifyTicket,
+    sessions: Sessions,
+    google_client_id: str,
+    cookie_secure: bool = True,
+) -> FastAPI:
     app = FastAPI(title="RA Ticket Classifier")
+    app.state.sessions = sessions
+    app.include_router(auth_router(sessions, google_client_id, cookie_secure))
 
     @app.middleware("http")
     async def log_requests(
@@ -39,8 +45,8 @@ def create_app(use_case: ClassifyTicket) -> FastAPI:
         return response
 
     @app.post("/ticket", response_model=TicketResponse)
-    def post_ticket(body: TicketRequest) -> TicketResponse:
-        result = use_case.execute(body.text, user=SHARED_USER)
+    def post_ticket(body: TicketRequest, user: CurrentUser) -> TicketResponse:
+        result = use_case.execute(body.text, user=user.email)
         return TicketResponse(
             ticket_priority=result.priority,
             ticket_summary=result.summary,
@@ -66,8 +72,6 @@ def create_app(use_case: ClassifyTicket) -> FastAPI:
     @app.exception_handler(DailyLimitReached)
     async def handle_daily_limit(_request: Request, error: DailyLimitReached) -> JSONResponse:
         # nginx also answers 429 (too many per minute). The code tells the SPA which one it is.
-        return JSONResponse(
-            status_code=429, content={"detail": str(error), "code": "daily_limit"}
-        )
+        return JSONResponse(status_code=429, content={"detail": str(error), "code": "daily_limit"})
 
     return app

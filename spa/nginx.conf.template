@@ -8,6 +8,8 @@ map $http_fly_client_ip $client_key {
     ""      $remote_addr;
 }
 limit_req_zone $client_key zone=ticket:1m rate=6r/m;
+# Each login makes the API ask Google for its keys.
+limit_req_zone $client_key zone=login:1m rate=5r/m;
 limit_req_status 429;
 
 server {
@@ -38,14 +40,24 @@ server {
     # and http://<fly-api-app>.internal:8000 on Fly.
     # The name is looked up at request time, so nginx can start before the API.
     # The browser calls the same address as the page, so it needs no CORS setup.
+    set $api_upstream ${API_UPSTREAM};
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+
     location = /ticket {
         limit_req zone=ticket burst=5 nodelay;
-        set $api_upstream ${API_UPSTREAM};
         proxy_pass $api_upstream;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_read_timeout 60s;
+    }
+
+    location = /login {
+        limit_req zone=login burst=5 nodelay;
+        proxy_pass $api_upstream;
+    }
+
+    location ~ ^/(me|logout|config)$ {
+        proxy_pass $api_upstream;
     }
 
     # Vite puts a hash in these file names, so the browser can keep them for a long time.

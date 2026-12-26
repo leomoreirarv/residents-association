@@ -12,7 +12,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 # Do not run as root. Create the user first, so the files can belong to it.
 RUN useradd --create-home --uid 1000 appuser
 
-# The usage counts live here. compose and Fly mount a volume on it, so they survive a restart.
+# The accounts and usage counts live here. compose and Fly mount a volume on it, so they survive a restart.
 RUN mkdir /data && chown appuser:appuser /data
 ENV DATABASE_PATH=/data/app.db
 

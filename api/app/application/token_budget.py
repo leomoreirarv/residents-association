@@ -1,4 +1,5 @@
 import logging
+from collections import Counter
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import UTC, date, datetime
@@ -38,13 +39,15 @@ class TokenBudget:
         self,
         store: UsageStore,
         daily_limit: int,
+        daily_limit_per_user: int,
         today: Callable[[], date] = today_utc,
     ) -> None:
         self._store = store
         self._daily_limit = daily_limit
+        self._daily_limit_per_user = daily_limit_per_user
         self._today = today
         self._lock = Lock()
-        self._in_flight = 0
+        self._in_flight: Counter[str] = Counter()  # tickets with the model, by user
 
     @contextmanager
     def spend(self, user: str) -> Iterator[Spending]:
@@ -52,30 +55,34 @@ class TokenBudget:
         day = self._today()
         with self._lock:
             self._check(day, user)
-            self._in_flight += 1
+            self._in_flight[user] += 1
         spending = Spending()
         try:
             yield spending
         finally:
             with self._lock:
-                self._in_flight -= 1
+                self._in_flight[user] -= 1
                 self._store.add(day, user, spending.usage)
                 total = self._store.total(day)
-            self._report(user, spending.usage, total)
+            self._report(spending.usage, total)
 
     def _check(self, day: date, user: str) -> None:
         # +1 is the ticket that is asking.
-        reserved = (self._in_flight + 1) * RESERVED_PER_TICKET
-        if self._store.total(day) + reserved > self._daily_limit:
-            logger.warning("Daily token limit reached: rejected a ticket from %s", user)
+        own = (self._in_flight[user] + 1) * RESERVED_PER_TICKET
+        if self._store.total_for(day, user) + own > self._daily_limit_per_user:
+            logger.warning("Daily token limit of one person reached: rejected a ticket")
+            raise DailyLimitReached("You reached your daily limit. Please try again tomorrow.")
+        everyone = (self._in_flight.total() + 1) * RESERVED_PER_TICKET
+        if self._store.total(day) + everyone > self._daily_limit:
+            logger.warning("Daily token limit of everybody reached: rejected a ticket")
             raise DailyLimitReached("The daily limit is reached. Please try again tomorrow.")
 
-    def _report(self, user: str, usage: TokenUsage, total: int) -> None:
+    def _report(self, usage: TokenUsage, total: int) -> None:
+        # No user here: it is an email address. The usage report shows who used what.
         level = logging.WARNING if total >= WARN_AT * self._daily_limit else logging.INFO
         logger.log(
             level,
-            "Token usage: user=%s, input=%d, output=%d, today=%d of %d",
-            user,
+            "Token usage: input=%d, output=%d, today=%d of %d",
             usage.input_tokens,
             usage.output_tokens,
             total,

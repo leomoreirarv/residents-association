@@ -118,6 +118,7 @@ describe("useChat", () => {
   it.each([
     ["invalid", "Please write a message first."],
     ["unavailable", "The ticket could not be classified. Please try again."],
+    ["logged_out", "This message was not sent, because you were logged out."],
     ["too_fast", "You are sending messages too fast. Please wait a minute and try again."],
     ["daily_limit", "The daily limit is reached. Please try again tomorrow."],
     ["network", "Cannot reach the server. Check that the API is running."],
@@ -130,6 +131,21 @@ describe("useChat", () => {
 
     expect(chat.current.exchanges[0]).toMatchObject({ status: "error", error: message });
     expect(chat.current.isSending).toBe(false);
+  });
+
+  it("reports the end of the session only for a 401", async () => {
+    const onSessionEnded = vi.fn();
+    const send = async (kind: "logged_out" | "network") => {
+      const client = clientFailing(new TicketApiError(kind, "x"));
+      const { result: chat } = renderHook(() => useChat(client, onSessionEnded));
+      await act(() => chat.current.send("Hello"));
+    };
+
+    await send("network");
+    expect(onSessionEnded).not.toHaveBeenCalled();
+
+    await send("logged_out");
+    expect(onSessionEnded).toHaveBeenCalledOnce();
   });
 
   it("shows the generic message for errors that are not API errors", async () => {

@@ -4,6 +4,12 @@ from pydantic import ValidationError
 from app.config import Settings
 
 
+@pytest.fixture(autouse=True)
+def auth_settings(monkeypatch):
+    monkeypatch.setenv("AUTH_SECRET", "s" * 32)
+    monkeypatch.setenv("GOOGLE_CLIENT_ID", "1-a.apps.googleusercontent.com")
+
+
 def test_reads_values_from_environment(monkeypatch):
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test")
     monkeypatch.setenv("ANTHROPIC_MODEL", "my-model")
@@ -46,3 +52,28 @@ def test_log_level_can_be_set_from_environment(monkeypatch):
     monkeypatch.setenv("LOG_LEVEL", "DEBUG")
 
     assert Settings(_env_file=None).log_level == "DEBUG"
+
+
+@pytest.mark.parametrize("missing", ["AUTH_SECRET", "GOOGLE_CLIENT_ID"])
+def test_missing_login_settings_fail_fast(monkeypatch, missing):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test")
+    monkeypatch.delenv(missing)
+
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None)
+
+
+def test_short_secret_fails_fast(monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test")
+    monkeypatch.setenv("AUTH_SECRET", "short")
+
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None)
+
+
+def test_a_client_secret_in_place_of_the_client_id_fails_fast(monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test")
+    monkeypatch.setenv("GOOGLE_CLIENT_ID", "GOCSPX-something")
+
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None)

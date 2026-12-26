@@ -4,3 +4,5 @@ langchain>=1.0
 langchain-anthropic>=1.0
 pydantic>=2.8
 pydantic-settings>=2.4
+pyjwt>=2.9
+google-auth[requests]>=2.35
