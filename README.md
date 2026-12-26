@@ -62,8 +62,8 @@ Docker is optional. The quick start above still works without it.
 
 ## Deploy to Fly.io
 
-Two Fly apps: the API (private, no public address) and the SPA (public, with a password).
-nginx in the SPA app asks for the shared password and forwards the API calls over Fly's private network. The browser needs no CORS setup. After the shared password, each person logs in with Google.
+Two Fly apps: the API (private, no public address) and the SPA (public).
+nginx in the SPA app forwards the API calls over Fly's private network. The browser needs no CORS setup. Anyone can open the page, but only approved people can log in with Google and send tickets.
 
 ```bash
 brew install flyctl
@@ -104,24 +104,16 @@ Leave out `--committee` for a resident. `ra accounts list` and `ra accounts remo
 
 **2. The SPA**
 
-Make a password hash. The command asks you to type the password:
-
-```bash
-openssl passwd -apr1
-```
-
 ```bash
 cd ../spa
 fly apps create ra-tickets-spa
-fly secrets set BASIC_AUTH_HASH='paste-the-hash-here' --app ra-tickets-spa
 fly deploy --ha=false
 ```
 
-The user name is `committee` (see `BASIC_AUTH_USER` in `spa/fly.toml`). Open the address that `fly deploy` prints.
+Open the address that `fly deploy` prints.
 
 **Notes**
 
-- The SPA container does not start without a password. `DISABLE_AUTH=1` turns the check off. docker compose sets it for local use only. Never set it on Fly.
 - The API stops calling the model after 130,000 tokens a day for everybody, or 40,000 for one person (about 30 normal tickets). Change them with `DAILY_TOKEN_LIMIT` and `DAILY_TOKEN_LIMIT_PER_USER` in `api/fly.toml`, under `[env]`.
 - To see who used how many tokens in the last 7 days: `fly ssh console --app ra-tickets-api -C "ra usage_report"`. In Docker: `docker compose exec api ra usage_report`
 - nginx allows 6 tickets per minute for each client, because every ticket costs a model call. It allows 5 logins per minute, because each login makes the API contact Google.

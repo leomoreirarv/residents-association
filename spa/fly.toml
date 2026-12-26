@@ -1,5 +1,5 @@
-# Fly app for the web page. It is the only public app. nginx asks for a password
-# and forwards POST /ticket to the API app over the private network.
+# Fly app for the web page. It is the only public app. nginx forwards the
+# API calls to the API app over the private network. The API checks the login.
 app = "ra-tickets-spa"
 primary_region = "lhr"
 
@@ -8,8 +8,6 @@ primary_region = "lhr"
 
 [env]
   API_UPSTREAM = "http://ra-tickets-api.internal:8000"
-  BASIC_AUTH_USER = "committee"
-  # BASIC_AUTH_HASH is a secret. Set it with: fly secrets set BASIC_AUTH_HASH=...
 
 [http_service]
   internal_port = 80

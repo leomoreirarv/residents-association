@@ -22,11 +22,11 @@ An ADR (Architecture Decision Record) says what we decided, why, and what it cos
 | [004](#adr-004-react-and-typescript-for-the-spa) | React and TypeScript for the SPA | Accepted |
 | [005](#adr-005-docker-compose-for-local-runs) | Docker Compose for local runs | Accepted |
 | [006](#adr-006-two-apps-on-flyio-with-a-private-api) | Two apps on Fly.io, with a private API | Accepted |
-| [007](#adr-007-shared-password-and-rate-limit-in-nginx) | Shared password and rate limit in nginx | Accepted, password to be replaced by 009 |
-| [008](#adr-008-limits-on-model-cost) | Limits on model cost | Accepted, not deployed yet |
-| [009](#adr-009-google-login-for-approved-addresses-with-two-roles) | Google login for approved addresses, with two roles | Accepted, not deployed yet |
-| [010](#adr-010-our-own-session-token-in-an-httponly-cookie) | Our own session token in an HttpOnly cookie | Accepted, not deployed yet |
-| [011](#adr-011-sqlite-on-a-fly-volume) | SQLite on a Fly volume | Accepted, not deployed yet |
+| [007](#adr-007-shared-password-and-rate-limit-in-nginx) | Shared password and rate limit in nginx | Rate limit accepted, password superseded by 009 |
+| [008](#adr-008-limits-on-model-cost) | Limits on model cost | Accepted |
+| [009](#adr-009-google-login-for-approved-addresses-with-two-roles) | Google login for approved addresses, with two roles | Accepted |
+| [010](#adr-010-our-own-session-token-in-an-httponly-cookie) | Our own session token in an HttpOnly cookie | Accepted |
+| [011](#adr-011-sqlite-on-a-fly-volume) | SQLite on a Fly volume | Accepted |
 
 Still open: [saving tickets and the committee dashboard](#not-decided-yet).
 
@@ -132,7 +132,7 @@ Still open: [saving tickets and the committee dashboard](#not-decided-yet).
 ## ADR-007: Shared password and rate limit in nginx
 
 - **Date:** 2026-12-20
-- **Status:** Accepted. ADR-009 will replace the password. The rate limit stays.
+- **Status:** The rate limit is accepted. The shared password is superseded by ADR-009 and was removed on 2026-12-26, with `DISABLE_AUTH`.
 
 **Context:** The first public version needed protection without building a login.
 
@@ -147,7 +147,7 @@ Still open: [saving tickets and the committee dashboard](#not-decided-yet).
 ## ADR-008: Limits on model cost
 
 - **Date:** 2026-12-23
-- **Status:** Accepted. Merged on 2026-12-26 in #4, and the limit per person in #5. Not deployed yet, and not tested with the real model.
+- **Status:** Accepted. Merged on 2026-12-26 in #4, and the limit per person in #5. Deployed on 2026-12-26. Not confirmed with the real model yet.
 
 **Context:** One very long ticket, or many tickets, could run up the bill overnight. The association has at most 70 houses, so normal use is small.
 
@@ -169,7 +169,7 @@ Still open: [saving tickets and the committee dashboard](#not-decided-yet).
 ## ADR-009: Google login for approved addresses, with two roles
 
 - **Date:** 2026-12-26
-- **Status:** Accepted. Merged on 2026-12-26 in #5. Not deployed yet, and not tested with the real Google button.
+- **Status:** Accepted. Merged on 2026-12-26 in #5. Deployed on 2026-12-26, and the login works on the live site.
 
 **Context:** Limits per person need one login per person. Residents send tickets, and the committee will see and address them, so there are two levels of access.
 
@@ -191,7 +191,7 @@ Still open: [saving tickets and the committee dashboard](#not-decided-yet).
 ## ADR-010: Our own session token in an HttpOnly cookie
 
 - **Date:** 2026-12-26
-- **Status:** Accepted. Merged on 2026-12-26 in #5. Not deployed yet.
+- **Status:** Accepted. Merged on 2026-12-26 in #5. Deployed on 2026-12-26.
 
 **Context:** After the Google login, the API must recognise the person on every request.
 
@@ -209,7 +209,7 @@ Still open: [saving tickets and the committee dashboard](#not-decided-yet).
 ## ADR-011: SQLite on a Fly volume
 
 - **Date:** 2026-12-23
-- **Status:** Accepted. Merged on 2026-12-26 in #4 (usage) and #5 (accounts). Not deployed yet.
+- **Status:** Accepted. Merged on 2026-12-26 in #4 (usage) and #5 (accounts). Deployed on 2026-12-26.
 
 **Context:** Token counts and approved addresses must survive a restart. The amount of data is very small.
 
