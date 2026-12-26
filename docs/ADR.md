@@ -27,10 +27,10 @@ An ADR (Architecture Decision Record) says what we decided, why, and what it cos
 | [009](#adr-009-google-login-for-approved-addresses-with-two-roles) | Google login for approved addresses, with two roles | Accepted, the two roles are superseded by 013 |
 | [010](#adr-010-our-own-session-token-in-an-httponly-cookie) | Our own session token in an HttpOnly cookie | Accepted |
 | [011](#adr-011-sqlite-on-a-fly-volume) | SQLite on a Fly volume | Accepted, "never the ticket text" is superseded by 012 |
-| [012](#adr-012-save-tickets-and-replies-in-the-same-sqlite-file) | Save tickets and replies in the same SQLite file | Accepted, not deployed yet |
-| [013](#adr-013-named-committee-roles-with-the-same-rights) | Named committee roles with the same rights | Accepted, not deployed yet |
-| [014](#adr-014-ticket-statuses-and-who-can-change-them) | Ticket statuses, and who can change them | Accepted, not deployed yet |
-| [015](#adr-015-an-admin-permission-and-a-members-page) | An admin permission and a Members page | Accepted, not deployed yet |
+| [012](#adr-012-save-tickets-and-replies-in-the-same-sqlite-file) | Save tickets and replies in the same SQLite file | Accepted |
+| [013](#adr-013-named-committee-roles-with-the-same-rights) | Named committee roles with the same rights | Accepted |
+| [014](#adr-014-ticket-statuses-and-who-can-change-them) | Ticket statuses, and who can change them | Accepted |
+| [015](#adr-015-an-admin-permission-and-a-members-page) | An admin permission and a Members page | Accepted |
 
 Still open: [how long to keep tickets](#not-decided-yet).
 
@@ -229,7 +229,7 @@ Still open: [how long to keep tickets](#not-decided-yet).
 ## ADR-012: Save tickets and replies in the same SQLite file
 
 - **Date:** 2026-12-26
-- **Status:** Accepted. Not deployed yet.
+- **Status:** Accepted. Merged in #10 and deployed on 2026-12-26.
 
 **Context:** The committee must see and answer tickets, and residents must follow them. Until now the app showed the answer and forgot the ticket.
 
@@ -248,7 +248,7 @@ Still open: [how long to keep tickets](#not-decided-yet).
 ## ADR-013: Named committee roles with the same rights
 
 - **Date:** 2026-12-26
-- **Status:** Accepted. Not deployed yet.
+- **Status:** Accepted. Merged in #10 and deployed on 2026-12-26.
 
 **Context:** The committee has three posts: chairperson, treasurer and secretary. ADR-009 had only `resident` and `committee`.
 
@@ -273,7 +273,7 @@ Still open: [how long to keep tickets](#not-decided-yet).
 ## ADR-014: Ticket statuses, and who can change them
 
 - **Date:** 2026-12-26
-- **Status:** Accepted. Not deployed yet.
+- **Status:** Accepted. Merged in #10 and deployed on 2026-12-26.
 
 **Context:** Residents want to follow a ticket, so it needs a status with clear words.
 
@@ -288,7 +288,7 @@ Still open: [how long to keep tickets](#not-decided-yet).
 ## ADR-015: An admin permission and a Members page
 
 - **Date:** 2026-12-26
-- **Status:** Accepted. Not deployed yet.
+- **Status:** Accepted. Merged in #10 and deployed on 2026-12-26.
 
 **Context:** Until now, only somebody with access to the server could approve people. Adding a committee member must be possible in the app, but not for everybody on the committee.
 

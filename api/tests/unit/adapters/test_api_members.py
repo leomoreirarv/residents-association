@@ -21,7 +21,14 @@ class FakeGoogle:
 @pytest.fixture
 def accounts(tmp_path):
     accounts = Accounts(str(tmp_path / "app.db"))
-    for name, role in [("ana", Role.RESIDENT), ("sam", Role.CHAIR_PERSON), ("ben", Role.RESIDENT)]:
+    people = {
+        "ana": Role.RESIDENT,
+        "ben": Role.RESIDENT,
+        "charles": Role.CHAIR_PERSON,
+        "tina": Role.TREASURER,
+        "sam": Role.SECRETARY,
+    }
+    for name, role in people.items():
         accounts.save(User(f"{name}@example.com", role))
     accounts.set_admin("ana@example.com", True)
     return accounts
@@ -82,7 +89,10 @@ def test_an_admin_removes_a_member_and_their_session(log_in):
     assert ben.get("/me").status_code == 401
 
 
-@pytest.mark.parametrize(("name", "status"), [("sam", 403), ("ben", 403), ("", 401)])
+@pytest.mark.parametrize(
+    ("name", "status"),
+    [("ben", 403), ("charles", 403), ("tina", 403), ("sam", 403), ("", 401)],
+)
 def test_only_an_admin_can_manage_members(log_in, accounts, name, status):
     before = accounts.all()
     client = log_in(name)

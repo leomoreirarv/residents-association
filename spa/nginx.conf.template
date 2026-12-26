@@ -12,6 +12,13 @@ limit_req_zone $client_key zone=ticket:1m rate=6r/m;
 limit_req_zone $client_key zone=login:1m rate=5r/m;
 limit_req_status 429;
 
+# "1" when somebody types an address in the browser or follows a link. The page's own calls
+# do not ask for HTML. This only keeps raw data off the screen: the API checks who may read it.
+map $http_accept $wants_page {
+    default      0;
+    ~*text/html  1;
+}
+
 server {
     listen 80;
     root /usr/share/nginx/html;
@@ -42,20 +49,27 @@ server {
     proxy_set_header Host $host;
     proxy_set_header X-Real-IP $remote_addr;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    # "Location: /", not a full address: nginx does not know that Fly added HTTPS.
+    absolute_redirect off;
 
     location = /ticket {
+        if ($wants_page) { return 302 /; }
         limit_req zone=ticket burst=5 nodelay;
         proxy_pass $api_upstream;
         proxy_read_timeout 60s;
     }
 
     location = /login {
+        if ($wants_page) { return 302 /; }
         limit_req zone=login burst=5 nodelay;
         proxy_pass $api_upstream;
     }
 
     # Saved tickets and the admin area. These cost no model call, so the ticket limit above does not apply.
     location ~ ^/(me|logout|config|members|members/remove|tickets|tickets/[0-9]+|tickets/[0-9]+/(status|messages))$ {
+        if ($wants_page) { return 302 /; }
+        # Personal data: the browser must not keep a copy after the log out.
+        add_header Cache-Control "no-store" always;
         proxy_pass $api_upstream;
     }
 
