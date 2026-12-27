@@ -1,18 +1,4 @@
 :root {
-  color-scheme: dark;
-  --bg: #0b0d12;
-  --surface: #12151d;
-  --border: #232838;
-  /* Around fields: 3:1 against the background, so everybody can find them. */
-  --field-line: #69718a;
-  --text: #e7e9ee;
-  --muted: #8b93a7;
-  --link: #aab6ff;
-  --accent: #8b9bff;
-  --accent-2: #c28bff;
-  --accent-soft: rgba(139, 155, 255, 0.12);
-  --accent-line: rgba(139, 155, 255, 0.3);
-  --error: #ff9b9b;
   font-family:
     ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial,
     sans-serif;
@@ -29,10 +15,9 @@
 body {
   min-height: 100vh;
   margin: 0;
-  background:
-    radial-gradient(900px 500px at 50% -10%, rgba(139, 155, 255, 0.12), transparent 70%),
-    var(--bg);
+  background: var(--glow), var(--bg);
   color: var(--text);
+  font-size: var(--size);
 }
 
 :focus-visible {
@@ -48,22 +33,53 @@ body {
   grid-template-columns: minmax(0, 1fr);
 }
 .page {
-  gap: 24px;
+  gap: var(--gap);
 }
 .form {
   gap: 12px;
 }
 .panel {
   gap: 14px;
+  margin: 0;
   padding: 16px;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 16px;
+  border-radius: var(--radius);
 }
 .title {
   margin: 0;
-  font-size: 1.3rem;
+  font-size: var(--size-title);
+  font-weight: 600;
   line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.panel__title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+/* A label with its field below. */
+.field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+/* What a person or the AI wrote, with its own line breaks. */
+.written {
+  margin: 0;
+  font-size: var(--size-written);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+/* Only for screen readers. */
+.hidden-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 .question,
 .confirmation {
@@ -91,10 +107,10 @@ body {
   color: var(--muted);
 }
 .hint {
-  font-size: 0.85rem;
+  font-size: var(--size-hint);
 }
 .meta {
-  font-size: 0.8rem;
+  font-size: var(--size-meta);
   overflow-wrap: anywhere;
 }
 .meta time {
@@ -103,9 +119,19 @@ body {
 .error {
   color: var(--error);
 }
+.note--success {
+  width: fit-content;
+  padding: var(--ok-padding);
+  background: var(--ok-bg);
+  border: var(--ok-border);
+  border-radius: var(--radius);
+  color: var(--ok-text);
+}
 /* An empty message stays on the page for screen readers, but takes no space. */
 .note:empty {
   position: absolute;
+  padding: 0;
+  border: 0;
 }
 .link {
   display: inline-flex;
@@ -118,7 +144,7 @@ body {
   color: var(--text);
 }
 .panel .link {
-  min-height: 44px;
+  min-height: var(--control);
 }
 .text-box,
 .select {
@@ -126,30 +152,33 @@ body {
   border: 1px solid var(--field-line);
   color: var(--text);
   font: inherit;
+  font-size: var(--size-field);
 }
 .text-box {
   display: block;
   width: 100%;
   min-height: 96px;
-  padding: 14px;
-  border-radius: 16px;
+  padding: var(--padding-box);
+  border-radius: var(--radius);
   line-height: 1.5;
   resize: vertical;
 }
-.text-box::placeholder {
+.text-box::placeholder,
+.select::placeholder {
+  opacity: 1;
   color: var(--muted);
 }
 .select {
   max-width: 100%;
-  min-height: 44px;
+  min-height: var(--control);
   padding: 5px 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-small);
 }
 
 /* The two buttons of the app. See docs/DESIGN.md. */
 .button,
 .button-main {
-  min-height: 44px;
+  min-height: var(--control);
   font: inherit;
   white-space: nowrap;
   cursor: pointer;
@@ -163,7 +192,7 @@ body {
   padding: 5px 14px;
   background: transparent;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-small);
   color: var(--text);
 }
 .button:hover:not(:disabled, [aria-disabled="true"]) {
@@ -171,22 +200,21 @@ body {
 }
 .button-main {
   padding: 9px 22px;
-  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  background: var(--main);
   border: 0;
-  border-radius: 10px;
-  color: #0b0d12;
+  border-radius: var(--radius-main);
+  color: var(--main-text);
   font-weight: 600;
-  transition: transform 0.1s, filter 0.15s, opacity 0.15s;
+  transition: transform 0.1s, opacity 0.15s;
 }
 .button-main:hover:not([aria-disabled="true"]) {
-  filter: brightness(1.1);
+  background: var(--main-hover);
 }
 .button-main:active:not([aria-disabled="true"]) {
   transform: translateY(1px);
 }
 .button-main:focus-visible {
-  outline: 2px solid var(--text);
-  outline-offset: 2px;
+  outline-color: var(--main-focus);
 }
 :where(.button, .button-main):is(:disabled, [aria-disabled="true"]) {
   opacity: 0.4;

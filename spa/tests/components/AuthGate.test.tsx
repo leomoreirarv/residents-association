@@ -20,7 +20,7 @@ const fakeButton: RenderGoogleButton = async (parent, clientId, onCredential) =>
 };
 
 /** Stands in for the app. The counter shows if its state was kept. */
-function FakeApp({ user, onSessionEnded, onUserChanged }: Session) {
+function FakeApp({ user, onSessionEnded, onUserChanged, logOut, logOutFailed }: Session) {
   const [count, setCount] = useState(0);
   return (
     <>
@@ -28,6 +28,8 @@ function FakeApp({ user, onSessionEnded, onUserChanged }: Session) {
       <button onClick={() => setCount(count + 1)}>Count {count}</button>
       <button onClick={onSessionEnded}>End session</button>
       <button onClick={onUserChanged}>Role: {user.role}</button>
+      <button onClick={logOut}>Log out</button>
+      {logOutFailed && <p role="alert">Log out failed</p>}
     </>
   );
 }
@@ -98,6 +100,19 @@ describe("AuthGate", () => {
 
     expect(await screen.findByRole("button", { name: "Count 1" })).toBeVisible();
     expect(screen.getByRole("heading", { name: "App" })).toHaveFocus();
+  });
+
+  it("shows the login in the dark design, and then the design from before", async () => {
+    const { user } = setup({ me: vi.fn().mockResolvedValue(ana) });
+    await screen.findByRole("button", { name: "Count 0" });
+    const { dataset } = document.documentElement;
+    dataset.theme = "committee";
+
+    await user.click(screen.getByRole("button", { name: "End session" }));
+    expect(dataset.theme).toBe("resident");
+    await logIn(user);
+
+    expect(dataset.theme).toBe("committee");
   });
 
   it("does not show the work to a different person", async () => {

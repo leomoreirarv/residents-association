@@ -1,15 +1,15 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { TicketCard, cardComponents } from "../../../src/components/cards";
-import type { CardType, TicketResult } from "../../../src/types";
+import type { HandlerTicket } from "../../../src/types";
+import { handlerTicket } from "../../fakes";
 
-function resultWith(cardType: CardType): TicketResult {
-  return {
-    priority: "medium",
-    summary: "Noise from flat 4.",
-    sentiment: "low",
-    cardType,
-  };
+const result = handlerTicket().result!;
+
+/** The text after each heading, in the order of the page. */
+function show(ticket: Partial<HandlerTicket>) {
+  const { container } = render(<TicketCard ticket={handlerTicket(ticket)} />);
+  return [...container.querySelectorAll("h2, h3, p")].map((element) => element.textContent);
 }
 
 describe("card map", () => {
@@ -23,33 +23,32 @@ describe("card map", () => {
   });
 
   it.each([
-    ["urgent", "Urgent"],
-    ["question", "Question"],
-    ["complaint", "Complaint"],
-    ["general", "General"],
-  ] as const)("shows the %s card with the title %s", (cardType, title) => {
-    const { container } = render(<TicketCard result={resultWith(cardType)} responsible="secretary" />);
-
-    expect(container.querySelector(`[data-card-type="${cardType}"]`)).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: title })).toBeInTheDocument();
+    ["urgent", "Urgent: needs action now"],
+    ["question", "Question: the resident needs an answer"],
+    ["complaint", "Complaint: the resident is unhappy"],
+    ["general", "General message"],
+  ] as const)("the %s card has its own title and the same parts", (cardType, title) => {
+    expect(show({ result: { ...result, cardType } })).toEqual([
+      title,
+      "AI summary",
+      "Water leak.",
+      "What the resident wrote",
+      "Water everywhere!",
+    ]);
+    const card = screen.getByRole("heading", { level: 2 }).parentElement;
+    expect(card).toHaveAttribute("data-card-type", cardType);
   });
 
-  it.each(["urgent", "question", "complaint", "general"] as const)(
-    "the %s card shows the summary and the badges",
-    (cardType) => {
-      const { container } = render(<TicketCard result={resultWith(cardType)} responsible="secretary" />);
-
-      expect(container).toHaveTextContent("Noise from flat 4.");
-      expect(container).toHaveTextContent("Medium priority");
-      expect(container).toHaveTextContent("Negative");
-      expect(container).toHaveTextContent("Secretary");
-    },
-  );
-
-  it("says so when the ticket is not sorted", () => {
-    const { container } = render(<TicketCard result={null} responsible={null} />);
-
-    expect(screen.getByRole("heading", { name: "Not sorted" })).toBeInTheDocument();
-    expect(container).toHaveTextContent("Nobody responsible yet");
+  it.each([
+    [null, "Not sorted: choose who is responsible"],
+    ["secretary", "Not sorted"],
+  ] as const)("a ticket without an AI summary says so (responsible: %s)", (responsible, title) => {
+    expect(show({ result: null, responsible })).toEqual([
+      title,
+      "AI summary",
+      "The AI has not sorted this ticket.",
+      "What the resident wrote",
+      "Water everywhere!",
+    ]);
   });
 });

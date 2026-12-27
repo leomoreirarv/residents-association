@@ -108,6 +108,7 @@ class HandlerMessageResponse(BaseModel):
 
 class HandlerChangeResponse(BaseModel):
     author: AuthorResponse
+    mine: bool
     kind: ChangeKind
     # A status or a role. The old role is "not_sorted" when the ticket had none.
     old: str
@@ -119,6 +120,13 @@ class HandlerDetailResponse(BaseModel):
     ticket: HandlerTicketResponse
     messages: list[HandlerMessageResponse]
     history: list[HandlerChangeResponse]
+
+
+class ChangeRequest(BaseModel):
+    """A value that is missing stays as it is."""
+
+    status: TicketStatus | None = None
+    responsible: Responsible | None = None
 
 
 class StatusRequest(BaseModel):

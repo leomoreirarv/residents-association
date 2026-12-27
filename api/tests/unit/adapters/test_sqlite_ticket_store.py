@@ -162,7 +162,7 @@ def test_a_new_status_changes_only_that_ticket(path):
     first = add_sorted(store, "ben@example.com", "One")
     second = add_sorted(store, "ben@example.com", "Two")
 
-    store.set_status(first.id, TicketStatus.ACTING, ANA, LATER)
+    store.change(first.id, ANA, LATER, status=TicketStatus.ACTING)
 
     changed = store.get(first.id)
     assert (changed.status, changed.updated_at) == (TicketStatus.ACTING, LATER)
@@ -189,8 +189,8 @@ def test_the_history_remembers_who_changed_what(path):
     ticket = add_sorted(store, "ben@example.com", "One")
     other = add_sorted(store, "ben@example.com", "Two")
 
-    store.set_status(ticket.id, TicketStatus.ACTING, ANA, LATER)
-    store.set_responsible(ticket.id, Responsible.TREASURER, ADMIN, LATER)
+    store.change(ticket.id, ANA, LATER, status=TicketStatus.ACTING)
+    store.change(ticket.id, ADMIN, LATER, responsible=Responsible.TREASURER)
 
     assert SqliteTicketStore(path).history(ticket.id) == [
         Change(ANA, ChangeKind.STATUS, "new", "acting", LATER),
@@ -200,6 +200,29 @@ def test_the_history_remembers_who_changed_what(path):
     assert store.history(other.id) == []
 
 
+def test_both_changes_are_saved_together_or_not_at_all(path):
+    store = SqliteTicketStore(path)
+    ticket = add_sorted(store, "ben@example.com", "One")
+    both = {"status": TicketStatus.ACTING, "responsible": Responsible.TREASURER}
+    with connect(path) as db:
+        # The status is saved first. This makes the second change fail.
+        db.execute(
+            "CREATE TRIGGER broken BEFORE UPDATE OF responsible ON tickets "
+            "BEGIN SELECT RAISE(ABORT, 'broken'); END"
+        )
+
+    with pytest.raises(sqlite3.IntegrityError):
+        store.change(ticket.id, ANA, LATER, **both)
+    assert (store.get(ticket.id), store.history(ticket.id)) == (ticket, [])
+
+    with connect(path) as db:
+        db.execute("DROP TRIGGER broken")
+    store.change(ticket.id, ANA, LATER, **both)
+    changed = store.get(ticket.id)
+    assert (changed.status, changed.responsible) == (TicketStatus.ACTING, Responsible.TREASURER)
+    assert [change.new for change in store.history(ticket.id)] == ["acting", "treasurer"]
+
+
 def test_changes_at_the_same_time_keep_the_right_old_value(path):
     store = SqliteTicketStore(path)
     ticket = add_sorted(store, "ben@example.com", "One")
@@ -207,8 +230,8 @@ def test_changes_at_the_same_time_keep_the_right_old_value(path):
     roles = list(Responsible) * 20
 
     with ThreadPoolExecutor(max_workers=8) as pool:
-        jobs = [pool.submit(store.set_status, ticket.id, s, ANA, LATER) for s in statuses]
-        jobs += [pool.submit(store.set_responsible, ticket.id, r, ANA, LATER) for r in roles]
+        jobs = [pool.submit(store.change, ticket.id, ANA, LATER, status=s) for s in statuses]
+        jobs += [pool.submit(store.change, ticket.id, ANA, LATER, responsible=r) for r in roles]
     for job in jobs:
         job.result()  # raises the error of the thread, if there was one
 
@@ -222,7 +245,7 @@ def test_a_forward_does_not_change_the_time_that_the_sender_sees(path):
     store = SqliteTicketStore(path)
     ticket = add_sorted(store, "ben@example.com", "One")
 
-    store.set_responsible(ticket.id, Responsible.TREASURER, ANA, LATER)
+    store.change(ticket.id, ANA, LATER, responsible=Responsible.TREASURER)
 
     assert store.get(ticket.id).updated_at == NOW
 
@@ -231,8 +254,8 @@ def test_the_same_value_again_changes_nothing(path):
     store = SqliteTicketStore(path)
     ticket = add_sorted(store, "ben@example.com", "One")
 
-    store.set_status(ticket.id, TicketStatus.NEW, ANA, LATER)
-    store.set_responsible(ticket.id, Responsible.CHAIR_PERSON, ANA, LATER)
+    store.change(ticket.id, ANA, LATER, status=TicketStatus.NEW)
+    store.change(ticket.id, ANA, LATER, responsible=Responsible.CHAIR_PERSON)
 
     assert store.history(ticket.id) == []
     assert store.get(ticket.id) == ticket
@@ -245,9 +268,9 @@ def test_without_a_history_entry_the_change_is_not_saved_either(path):
         db.execute("DROP TABLE history")
 
     with pytest.raises(sqlite3.OperationalError):
-        store.set_status(ticket.id, TicketStatus.ACTING, ANA, LATER)
+        store.change(ticket.id, ANA, LATER, status=TicketStatus.ACTING)
     with pytest.raises(sqlite3.OperationalError):
-        store.set_responsible(ticket.id, Responsible.TREASURER, ANA, LATER)
+        store.change(ticket.id, ANA, LATER, responsible=Responsible.TREASURER)
 
     assert store.get(ticket.id) == ticket
 
@@ -311,8 +334,8 @@ def test_everything_works_after_an_upgrade(path, script, history):
 
     new = store.add("ben@example.com", "New", NOW)
     store.add_message(new.id, Message(ADMIN, "Any news?", LATER))
-    store.set_status(1, TicketStatus.CLOSED, ANA, LATER)
-    store.set_responsible(1, Responsible.TREASURER, ANA, LATER)
+    store.change(1, ANA, LATER, status=TicketStatus.CLOSED)
+    store.change(1, ANA, LATER, responsible=Responsible.TREASURER)
 
     # Not 5 and not 9: that number belonged to the ticket that somebody deleted.
     assert (new.id, new.responsible, new.classification) == (10, None, None)

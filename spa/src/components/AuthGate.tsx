@@ -13,6 +13,8 @@ export interface Session {
   onSessionEnded: () => void;
   /** Call this when the role of the user changed. */
   onUserChanged: () => void;
+  logOut: () => void;
+  logOutFailed: boolean;
 }
 
 interface Props {
@@ -118,18 +120,7 @@ export default function AuthGate({ auth, renderButton, children }: Props) {
       )}
       {/* Hidden, not removed, so an unfinished text is still there after the same person logs in. */}
       <div key={state.user.email} hidden={expired}>
-        <div className="gate__bar">
-          {logOutFailed && (
-            <span className="error" role="alert">
-              Log out failed. Please try again.
-            </span>
-          )}
-          <span className="gate__email">{state.user.email}</span>
-          <button type="button" className="button gate__logout" onClick={logOut}>
-            Log out
-          </button>
-        </div>
-        {children({ user: state.user, onSessionEnded, onUserChanged })}
+        {children({ user: state.user, onSessionEnded, onUserChanged, logOut, logOutFailed })}
       </div>
     </>
   );

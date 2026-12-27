@@ -119,7 +119,9 @@ describe("saved tickets", () => {
   };
   const author = { email: "sam@example.com", role: "secretary", as_admin: true };
   const message = { author, mine: false, text: "Which floor?", created_at: at };
-  const handlerDetail = { ticket: handler, messages: [message], history: [] };
+  const change = { author, mine: true, kind: "status", old: "new", new: "acting", created_at: at };
+  const forward = { ...change, kind: "responsible", old: "not_sorted", new: "treasurer" };
+  const handlerDetail = { ticket: handler, messages: [message], history: [change, forward] };
 
   const answering = (body: unknown) =>
     createTicketClient({ fetchFn: vi.fn().mockResolvedValue(jsonResponse(body)) });
@@ -169,13 +171,16 @@ describe("saved tickets", () => {
           createdAt: at,
         },
       ],
+      changes: [
+        { kind: "status", value: "acting", mine: true, createdAt: at },
+        { kind: "responsible", value: "treasurer", author: { asAdmin: true } },
+      ],
     });
   });
 
   it.each([
     ["open", "/tickets/7", "GET", undefined],
-    ["setStatus", "/tickets/7/status", "PUT", { status: "closed" }],
-    ["forward", "/tickets/7/responsible", "PUT", { responsible: "secretary" }],
+    ["change", "/tickets/7", "PATCH", { status: "closed" }],
     ["reply", "/tickets/7/messages", "POST", { text: "Hi" }],
   ] as const)("%s calls %s", async (name, url, method, body) => {
     const fetchFn = vi.fn().mockResolvedValue(jsonResponse(handlerDetail));
@@ -183,8 +188,7 @@ describe("saved tickets", () => {
 
     await {
       open: () => client.open(7),
-      setStatus: () => client.setStatus(7, "closed"),
-      forward: () => client.forward(7, "secretary"),
+      change: () => client.change(7, { status: "closed" }),
       reply: () => client.reply(7, "Hi"),
     }[name]();
 
@@ -193,10 +197,10 @@ describe("saved tickets", () => {
     expect(init.body && JSON.parse(init.body)).toEqual(body);
   });
 
-  it("forward returns null when the ticket is not visible any more", async () => {
+  it("change returns null when the ticket is not visible any more", async () => {
     const fetchFn = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
 
-    expect(await createTicketClient({ fetchFn }).forward(7, "secretary")).toBeNull();
+    expect(await createTicketClient({ fetchFn }).change(7, { responsible: "secretary" })).toBeNull();
   });
 
   it.each([
@@ -208,6 +212,8 @@ describe("saved tickets", () => {
       ...handlerDetail,
       ticket: { ...handler, classification: { ...handler.classification, card_type: "banner" } },
     },
+    { ...handlerDetail, history: [{ ...change, new: "treasurer" }] },
+    { ...handlerDetail, history: [{ ...change, kind: "mood" }] },
     { ticket: sender },
     null,
   ])("rejects an unexpected shape %#", async (body) => {

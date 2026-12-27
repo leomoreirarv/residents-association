@@ -1,21 +1,18 @@
+import { CARD_TYPES, PRIORITIES, SENTIMENTS, STATUSES } from "../lib/labels";
 import { RESPONSIBLES, ROLES, toUser } from "../lib/roles";
-import { STATUS_CHOICES } from "../lib/status";
 import type {
-  CardType,
+  HandlerChange,
   HandlerMessage,
   HandlerTicket,
-  Priority,
   Receipt,
-  Responsible,
   Role,
   SavedTicket,
   SenderAuthor,
   SenderDetail,
   SenderTicket,
-  Sentiment,
+  TicketChange,
   TicketDetail,
   TicketResult,
-  TicketStatus,
   User,
 } from "../types";
 
@@ -50,10 +47,8 @@ export interface SavedTicketsClient {
   /** The API decides which tickets this person may see. Newest first. */
   list(): Promise<SavedTicket[]>;
   open(id: number): Promise<TicketDetail>;
-  /** Only when canChangeStatus is true. */
-  setStatus(id: number, status: TicketStatus): Promise<TicketDetail>;
-  /** Only when canForward is true. null when this person cannot see the ticket any more. */
-  forward(id: number, responsible: Responsible): Promise<TicketDetail | null>;
+  /** Saves everything or nothing. null when this person cannot see the ticket any more. */
+  change(id: number, values: TicketChange): Promise<TicketDetail | null>;
   reply(id: number, text: string): Promise<TicketDetail>;
 }
 
@@ -72,10 +67,6 @@ interface Options {
   fetchFn?: typeof fetch;
 }
 
-const PRIORITIES: Priority[] = ["high", "medium", "low"];
-const SENTIMENTS: Sentiment[] = ["low", "normal", "high"];
-const CARD_TYPES: CardType[] = ["urgent", "question", "complaint", "general"];
-const STATUSES: TicketStatus[] = ["new", ...STATUS_CHOICES];
 const SENDER_AUTHORS: SenderAuthor[] = ["you", "committee"];
 
 function kindForStatus(status: number): ErrorKind {
@@ -182,7 +173,8 @@ function toSenderDetail(ticket: SenderTicket, body: Wire): SenderDetail {
   };
 }
 
-function toHandlerMessage(item: Wire): HandlerMessage {
+/** Who did it and when. Messages and changes have this in common. */
+function toDone(item: Wire): Pick<HandlerMessage, "author" | "mine" | "createdAt"> {
   const author = toWire(item.author);
   return {
     author: {
@@ -191,16 +183,26 @@ function toHandlerMessage(item: Wire): HandlerMessage {
       asAdmin: author.as_admin === true,
     },
     mine: item.mine === true,
-    text: text(item.text),
     createdAt: text(item.created_at),
   };
+}
+
+function toHandlerChange(item: Wire): HandlerChange {
+  return known(item.kind, ["status", "responsible"]) === "status"
+    ? { ...toDone(item), kind: "status", value: known(item.new, STATUSES) }
+    : { ...toDone(item), kind: "responsible", value: known(item.new, RESPONSIBLES) };
 }
 
 function toDetail(body: unknown): TicketDetail {
   const data = toWire(body);
   const ticket = toSavedTicket(toWire(data.ticket));
   if (ticket.view === "sender") return toSenderDetail(ticket, data);
-  return { view: "handler", ticket, messages: list(data.messages, toHandlerMessage) };
+  return {
+    view: "handler",
+    ticket,
+    messages: list(data.messages, (item) => ({ ...toDone(item), text: text(item.text) })),
+    changes: list(data.history, toHandlerChange),
+  };
 }
 
 function toMembers(body: unknown): User[] {
@@ -252,12 +254,8 @@ export function createTicketClient({ baseUrl = "", fetchFn }: Options = {}): Api
       return toDetail(await request(`/tickets/${id}`));
     },
 
-    async setStatus(id, status) {
-      return toDetail(await request(`/tickets/${id}/status`, "PUT", { status }));
-    },
-
-    async forward(id, responsible) {
-      const body = await request(`/tickets/${id}/responsible`, "PUT", { responsible });
+    async change(id, values) {
+      const body = await request(`/tickets/${id}`, "PATCH", values);
       // 204, without a body.
       return body === null ? null : toDetail(body);
     },

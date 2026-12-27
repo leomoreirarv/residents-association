@@ -98,6 +98,10 @@ def send_to(client, role, ticket_id=1):
     return client.put(f"/tickets/{ticket_id}/responsible", json={"responsible": role})
 
 
+def change(client, ticket_id=1, **values):
+    return client.patch(f"/tickets/{ticket_id}", json=values)
+
+
 def reply(client, text="Hello", ticket_id=1):
     return client.post(f"/tickets/{ticket_id}/messages", json={"text": text})
 
@@ -261,6 +265,52 @@ def test_sending_answers_with_the_ticket_when_it_is_still_visible(log_in, ben):
     assert by_admin.json()["ticket"]["can_forward"] is True
 
 
+def test_one_call_changes_the_status_and_the_role(log_in, ben):
+    answer = change(log_in("treasurer"), status="acting", responsible="secretary")
+
+    assert (answer.status_code, answer.content) == (204, b"")
+    seen = log_in("secretary").get("/tickets/1").json()
+    assert (seen["ticket"]["status"], seen["ticket"]["responsible"]) == ("acting", "secretary")
+    assert [h["new"] for h in seen["history"]] == ["acting", "secretary"]
+
+
+def test_a_value_that_is_missing_stays_as_it_is(log_in, ben):
+    admin = log_in("admin")
+
+    def values(answer):
+        ticket = answer.json()["ticket"]
+        return answer.status_code, ticket["status"], ticket["responsible"]
+
+    assert values(change(admin, status="acting")) == (200, "acting", "treasurer")
+    assert values(change(admin, responsible="secretary")) == (200, "acting", "secretary")
+    assert values(change(admin)) == (200, "acting", "secretary")
+
+
+@pytest.mark.parametrize(
+    "values",
+    [
+        {"status": "new", "responsible": "secretary"},
+        {"status": "acting", "responsible": "resident"},
+        {"status": "done"},
+    ],
+)
+def test_when_one_value_is_wrong_nothing_changes(log_in, ben, values):
+    treasurer = log_in("treasurer")
+
+    assert change(treasurer, **values).status_code == 422
+
+    seen = treasurer.get("/tickets/1").json()
+    assert (seen["ticket"]["status"], seen["history"]) == ("new", [])
+
+
+def test_only_the_people_who_handle_a_ticket_can_change_it(log_in, ben):
+    for values in ({"status": "acting"}, {"responsible": "secretary"}):
+        assert change(ben, **values).status_code == 403
+        assert change(log_in("cleo"), **values).status_code == 404
+        assert change(log_in("secretary"), **values).status_code == 404
+        assert change(log_in.logged_out, **values).status_code == 401
+
+
 @pytest.mark.parametrize("role", ["resident", "admin", "", None])
 def test_a_ticket_can_only_be_sent_to_a_committee_role(log_in, ben, role):
     assert send_to(log_in("treasurer"), role).status_code == 422
@@ -273,6 +323,8 @@ def test_the_history_shows_the_committee_who_did_what(log_in, ben):
 
     history = log_in("secretary").get("/tickets/1").json()["history"]
 
+    assert [h["mine"] for h in history] == [False, False]
+    assert [h["mine"] for h in log_in("admin").get("/tickets/1").json()["history"]] == [False, True]
     assert [(h["kind"], h["old"], h["new"], h["author"]) for h in history] == [
         (
             "status",

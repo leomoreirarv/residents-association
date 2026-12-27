@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { LoginError, type AuthClient, type LoginErrorKind } from "../api/authClient";
 import type { RenderGoogleButton } from "../api/googleButton";
+import { useTheme } from "../lib/theme";
 import { APP_NAME } from "./PageTitle";
 import "./LoginPage.css";
 
@@ -23,6 +24,7 @@ const ERROR_MESSAGES: Record<LoginErrorKind, string> = {
 };
 
 export default function LoginPage({ auth, renderButton, notice, focus = false, onLogIn }: Props) {
+  useTheme("resident");
   const heading = useRef<HTMLHeadingElement>(null);
   const button = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string>();

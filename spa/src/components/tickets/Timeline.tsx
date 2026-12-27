@@ -8,6 +8,11 @@ export interface Entry {
   text?: string;
 }
 
+/** Oldest first. Entries of the same moment keep their order. */
+export function byTime(entries: Entry[]): Entry[] {
+  return [...entries].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+}
+
 /** What happened to a ticket, oldest first. It is not a chat: no sides and no bubbles. */
 export default function Timeline({ entries }: { entries: Entry[] }) {
   return (
@@ -20,7 +25,7 @@ export default function Timeline({ entries }: { entries: Entry[] }) {
             <time dateTime={at}>{timeLabel(at)}</time>
           </p>
           {/* React escapes the text, so it is never shown as HTML. */}
-          {text && <p className="timeline__text">{text}</p>}
+          {text && <p className="written">{text}</p>}
         </li>
       ))}
     </ol>

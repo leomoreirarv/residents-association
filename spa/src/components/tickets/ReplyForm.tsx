@@ -1,33 +1,39 @@
-import { useState, type FormEvent } from "react";
+import type { FormEvent } from "react";
 import { useAction } from "../../hooks/useAction";
 import StatusLine from "../StatusLine";
 import SubmitButton from "../SubmitButton";
 import TextBox from "../TextBox";
 
-interface Props {
-  hint?: string;
+/** The text lives in TicketPage, because other parts of the page must know about it. */
+export interface ReplyProps {
+  text: string;
+  onTextChange: (text: string) => void;
   onSend: (text: string) => Promise<void>;
 }
 
-export default function ReplyForm({ hint, onSend }: Props) {
-  const [text, setText] = useState("");
+interface Props extends ReplyProps {
+  label: string;
+  hint?: string;
+}
+
+export default function ReplyForm({ label, hint, text, onTextChange, onSend }: Props) {
   const { busy, error, done, start, clearDone } = useAction();
 
   function change(next: string): void {
-    setText(next);
+    onTextChange(next);
     clearDone();
   }
 
   async function submit(event: FormEvent): Promise<void> {
     event.preventDefault();
     // The text stays in the box when sending fails.
-    if (await start(() => onSend(text.trim()))) setText("");
+    if (await start(() => onSend(text.trim()))) onTextChange("");
   }
 
   return (
     <form className="form" onSubmit={submit}>
       <label htmlFor="reply-text" className="form__label">
-        Write a reply
+        {label}
       </label>
       <TextBox id="reply-text" rows={3} value={text} busy={busy} onChange={change} />
       {hint && <p className="hint">{hint}</p>}
@@ -41,7 +47,7 @@ export default function ReplyForm({ hint, onSend }: Props) {
           Send reply
         </SubmitButton>
       </div>
-      <StatusLine text={done && "Reply sent."} />
+      <StatusLine success text={done && "Reply sent."} />
     </form>
   );
 }

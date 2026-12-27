@@ -1,45 +1,26 @@
+/* minmax: a long word cannot make the column wider than the screen. */
 .app {
   display: grid;
-  /* minmax: a long word cannot make the column wider than the screen. */
   grid-template-columns: minmax(0, 1fr);
+}
+.app--resident {
   gap: 24px;
   width: min(720px, 100%);
   margin: 0 auto;
-  padding: 24px 20px 64px;
+  padding: 16px 20px 64px;
 }
-.app__header {
-  display: grid;
-  gap: 16px;
+.app--committee .app__content {
+  padding: 24px 28px 32px;
 }
-.app__name {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin: 0;
-  font-size: 1.6rem;
-  font-weight: 600;
-  line-height: 1.2;
-  letter-spacing: -0.02em;
+@media (width < 1080px) {
+  .app--committee .app__content {
+    padding: 16px;
+  }
 }
-.app__logo {
-  flex: none;
-  width: 14px;
-  height: 14px;
-  border-radius: 5px;
-  background: linear-gradient(135deg, var(--accent), var(--accent-2));
-}
-.app__nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.app__nav [aria-current] {
-  background: var(--accent-soft);
-  border-color: var(--accent);
-}
-/* High contrast mode removes the fill and picks its own line colours. */
-@media (forced-colors: active) {
-  .app__nav [aria-current] {
-    border: 3px solid Highlight;
+/* 1280px: room for the menu at the side. Below that, it is at the top. */
+@media (width >= 1280px) {
+  .app--committee {
+    grid-template-columns: 216px minmax(0, 1fr);
+    min-height: 100vh;
   }
 }

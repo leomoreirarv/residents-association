@@ -75,16 +75,18 @@ class TicketStore(Protocol):
         """Newest first. Without a filter, every ticket."""
         ...
 
-    def set_status(
-        self, ticket_id: int, status: TicketStatus, author: Author, now: datetime
+    def change(
+        self,
+        ticket_id: int,
+        author: Author,
+        now: datetime,
+        status: TicketStatus | None = None,
+        responsible: Responsible | None = None,
     ) -> None:
-        """Also adds the change to the history. Does nothing when the status is the same."""
-        ...
+        """Saves the new values and their history entries, all of them or nothing.
 
-    def set_responsible(
-        self, ticket_id: int, responsible: Responsible, author: Author, now: datetime
-    ) -> None:
-        """Like set_status, but leaves updated_at as it is."""
+        None, or the same value again, changes nothing. Only a new status changes updated_at.
+        """
         ...
 
     def history(self, ticket_id: int) -> list[Change]:

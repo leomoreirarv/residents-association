@@ -4,7 +4,7 @@ import type { TicketStatus } from "../../types";
 
 export default function StatusBadge({ status }: { status: TicketStatus }) {
   return (
-    <span className="status" data-finished={isFinished(status)}>
+    <span className="status" data-status={status} data-finished={isFinished(status)}>
       {statusLabel(status)}
     </span>
   );
