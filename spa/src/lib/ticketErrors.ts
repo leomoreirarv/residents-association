@@ -2,7 +2,7 @@ import { TicketApiError, type ErrorKind } from "../api/ticketClient";
 
 const GENERIC = "Something went wrong. Please try again.";
 
-/** For the saved tickets and the members. */
+/** For the saved tickets and the people. */
 const MESSAGES: Record<ErrorKind, string> = {
   invalid: "This was not accepted. Check the text and try again.",
   logged_out: "You were logged out. Please try again.",
@@ -10,6 +10,7 @@ const MESSAGES: Record<ErrorKind, string> = {
   daily_limit: GENERIC,
   not_allowed: "Your account cannot do this.",
   not_found: "This ticket does not exist, or you cannot see it any more.",
+  conflict: "This address is already on the list. Change the role below.",
   network: "Cannot reach the server. Check your connection and try again.",
   unknown: GENERIC,
 };
@@ -35,6 +36,10 @@ export function sendErrorMessage(error: unknown): string {
 
 export function isNotFound(error: unknown): boolean {
   return error instanceof TicketApiError && error.kind === "not_found";
+}
+
+export function isConflict(error: unknown): boolean {
+  return error instanceof TicketApiError && error.kind === "conflict";
 }
 
 export function isLoggedOut(error: unknown): boolean {

@@ -35,13 +35,26 @@ class Accounts:
             upgrade(db)
 
     def save(self, user: User) -> None:
-        """Approves the address, or changes its role. Ignores is_admin, see set_admin."""
+        """For the command line: add and set_role in one. Ignores is_admin, see set_admin."""
         with connect(self._path) as db:
             db.execute(
                 "INSERT INTO accounts (email, role) VALUES (?, ?) "
                 "ON CONFLICT (email) DO UPDATE SET role = excluded.role",
                 (user.email, user.role),
             )
+
+    def add(self, email: str, role: Role) -> bool:
+        with connect(self._path) as db:
+            added = db.execute(
+                "INSERT INTO accounts (email, role) VALUES (?, ?) ON CONFLICT (email) DO NOTHING",
+                (email, role),
+            )
+            return added.rowcount > 0
+
+    def set_role(self, email: str, role: Role) -> bool:
+        with connect(self._path) as db:
+            changed = db.execute("UPDATE accounts SET role = ? WHERE email = ?", (role, email))
+            return changed.rowcount > 0
 
     def set_admin(self, email: str, is_admin: bool) -> bool:
         """Returns False when the address is not on the list."""

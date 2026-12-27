@@ -50,7 +50,7 @@ src/
   components/frame/           What is around each page: the header of a resident, the side menu of the committee
   components/committee/       The table with its filters, and the ticket page of the committee
   components/AuthGate.tsx     Shows LoginPage or the app.
-  components/members/         The admin area: add people, change roles, remove people
+  components/people/          The admin area: add people, change roles, remove people
   components/tickets/         The form for a new ticket, "My tickets", and one ticket (TicketPage picks the view)
   components/cards/           One card for each card type, and the map (index.tsx)
   lib/labels.ts               Text for priority, sentiment, responsible and card type
@@ -94,7 +94,7 @@ Every layer is tested with fakes. No test needs a running API.
 | `/tickets` | "My tickets" for a resident, the table for the committee. The filters are after the `?`. |
 | `/my-tickets` | "My own tickets" for the committee, who can send tickets too |
 | `/tickets/12` | One ticket |
-| `/people` | "Members", only for an admin |
+| `/people` | "People", only for an admin |
 
 The API decides what a person gets: everything for the people who handle the ticket (`view: "handler"`), or a short answer for the sender (`view: "sender"`). `TicketPage` shows the view that fits, and tells `App` which design goes with it. The page only hides what a person cannot use.
 

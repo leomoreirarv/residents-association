@@ -24,7 +24,7 @@ This file says how our screens look and behave, so that every new screen feels l
 | Screen | Theme |
 | --- | --- |
 | Login, New ticket, My tickets / My own tickets | Resident, for everybody |
-| Tickets / All tickets, Members | Committee |
+| Tickets / All tickets, People | Committee |
 | One ticket | Committee for the people who work on it, resident for the person who only sent it |
 
 So a committee member's own ticket for another role opens in the resident theme, with the same information a resident gets. Each side has a link to the other: "My own tickets" and "Committee tickets".
@@ -90,6 +90,7 @@ Only in the committee theme. Residents see none of these.
 | Question | `#2e3aa3` on `#e6e9fb` | Card title |
 | General | `#155041` on `#e3f1ec` | Card title |
 | Not sorted | `--text` on `--surface-2` | Card title |
+| Warning, such as a role that nobody has | `#6b4200` on `#fdeccd` (`--warning`, `--warning-soft`) | People |
 | High priority | Square `#c62f26`, semi-bold text `#a3211a` | Table |
 | Medium priority | Square `#b87400`, normal text | Table |
 | Low priority | Square `#7a8496`, normal text | Table |
@@ -274,7 +275,7 @@ The list is called "All tickets" for an admin, and "Tickets for the Secretary" f
 ### Side menu
 
 - App name, then the pages, then at the bottom the role, the email address and "Log out". A person can be "Admin", "Secretary", or "Admin and Secretary".
-- Pages: "Tickets" ("All tickets" for an admin), "New ticket", "My own tickets", and "Members" for an admin.
+- Pages: "Tickets" ("All tickets" for an admin), "New ticket", "My own tickets", and "People" for an admin.
 - The current page has the `--accent` fill **and** a white line of `3px` on the left, because the fill alone is too close to the menu colour. It has `aria-current="page"`.
 - There are no numbers in the menu. The number of open tickets is in the list, where it is always up to date.
 - The focus ring is white here.
@@ -334,9 +335,19 @@ Columns: **No., Summary, Type, Priority, Status, Responsible (admin only), Resid
 
 **History and replies:** an `<ol>`, oldest first, with the time on the left and "**Secretary (sam@example.com)** changed the status to Acting" on the right. The address is there because two people can have the same role. My own entries say "You", and an admin with the resident role is "Admin". It also shows when a ticket went to another role. Below it is "Reply to the resident" with "Send reply". A line under the box says "The resident can read this."
 
-### Members page
+## People page
 
-Only an admin sees it. It uses the committee theme. At the top is the form to add a member, with no role chosen in advance. Below is one panel for each person, with their role and "Remove". "Remove" asks once more in the same place, not in a pop-up. An admin has the "Admin" label and no "Remove".
+Only an admin sees it. It uses the committee theme.
+
+- **At the top**, a form in one row: Google email address, role, "Add person". No role is chosen in advance. If the address is already on the list, the page says so and adds nothing: "This address is already on the list. Change the role below."
+- **A warning** shows when nobody has a role: "Nobody is Treasurer. Only an admin and the sender see the tickets for a role that nobody has."
+- **Below**, two tables with a title and the number of people: "Committee (3)" and "Residents (98)". Columns: Email address, Role, and the actions. The heading of the last column is hidden, but a screen reader reads it.
+- Everybody is on the page at once, by address. There is no search and there are no pages, because the search of the browser then finds every address.
+- **Role** is a select, called "Role of rita@example.com" for a screen reader. "Save role" shows only when the choice is different from the saved one.
+- **Remove** asks once more in the same place, not in a pop-up: "Remove this person? They are logged out at once. Their tickets stay." "Cancel" has the focus, and leads back to "Remove".
+- An admin has the "Admin" label (`--accent-soft` fill, `--accent-line` line) and no "Remove".
+- **After a change**, a green message says what happened, such as "aisha@example.com is now Treasurer." It stays at the top of the screen, also far down in the list. The focus goes with the person to the other table. After "Yes, remove" it goes to the next person.
+- Below 1080px the rows become blocks, like in the ticket table.
 
 ## States
 
@@ -348,7 +359,7 @@ Every screen that loads or sends something needs all of these.
 | Nothing found | "No tickets match these filters. Clear the filters or choose another status." When the whole list is empty: "There are no tickets here yet." |
 | Loading | One muted sentence in the place of the content: "Loading tickets". No moving dots. |
 | Sending, saving | The button says "Sending" or "Saving" and cannot be pressed again |
-| It worked | A line next to the button says "Reply sent." or "Changes saved.". It is muted for a resident and green for the committee. When the page changes, the green message is above the title of the new page. |
+| It worked | A line next to the button says "Reply sent." or "Changes saved.". It is muted for a resident and green for the committee. On the People page it is at the top of the screen. When the page changes, the green message is above the title of the new page. |
 | Error | `--error` text next to the control that failed, or in the place of the content. No pop-ups. |
 | Limit reached | "You cannot send more tickets today. Please try again tomorrow." The text stays in the box. |
 | No such page | The title "Page not found" and one sentence. The page links stay. |
@@ -378,7 +389,7 @@ We follow WCAG 2.2, level AA.
 - **New page:** when the address changes, the focus goes to the `h1` (`tabindex="-1"`), and the title of the browser tab changes too: "Ticket #12, Residents Association".
 - **Headings:** one `h1` per page, which says what the page is. The app name is not a heading.
 - **Elements:** use the real one: `button`, `a`, `h1`, `ul`, `table`. A `div` is not a button.
-- **Names:** every field has a visible label. The only exception is a select in a list row, which has an `aria-label` with the name of the row.
+- **Names:** every field has a visible label. The only exception is a select in a table row, which has an `aria-label` with the name of the row.
 - **Messages:** errors use `role="alert"`, other messages use `role="status"`. The element with `role="status"` is always on the page and only its text changes. Many screen readers miss one that arrives with its text already inside.
 - **Decoration**, like the logo, the priority square and the sort arrow, has `aria-hidden="true"`.
 - **High contrast mode** in Windows removes fills and shadows. Mark a chosen item with a `border` too.
@@ -387,7 +398,4 @@ We follow WCAG 2.2, level AA.
 
 ## Known differences
 
-The code does not follow this file in these places yet. Fix them when you next touch the file.
-
-- On the Members page, buttons that cannot be used are still `disabled`, not `aria-disabled`, and they do not say "Saving".
-- On the Members page, the focus is lost after "Save role", "Remove" and "Cancel", and no message says that it worked.
+None today. When the code cannot follow this file in some place, say so here.

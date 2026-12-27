@@ -37,7 +37,7 @@ cp api/.env.example api/.env     # only if you have no api/.env yet. Add ANTHROP
 docker compose up --build
 ```
 
-In a second terminal, approve your Google address and make it an admin. An admin sees every ticket, and adds everybody else on the Members page:
+In a second terminal, approve your Google address and make it an admin. An admin sees every ticket, and adds everybody else on the People page:
 
 ```bash
 docker compose exec api ra accounts add ana@example.com --role chair_person
@@ -102,7 +102,7 @@ fly ssh console --app ra-tickets-api -C "ra accounts add ana@example.com --role 
 fly ssh console --app ra-tickets-api -C "ra accounts admin ana@example.com"
 ```
 
-The admin adds everybody else on the Members page. The committee roles are `chair_person`, `treasurer` and `secretary`. Leave out `--role` for a resident. `ra accounts list` and `ra accounts remove EMAIL` work the same way.
+The admin adds everybody else on the People page. The committee roles are `chair_person`, `treasurer` and `secretary`. Leave out `--role` for a resident. `ra accounts list` and `ra accounts remove EMAIL` work the same way.
 
 **2. The SPA**
 
@@ -117,7 +117,7 @@ Open the address that `fly deploy` prints.
 **Notes**
 
 - **The version that saves tickets before it sorts them:** deploy the API and then the SPA, directly after each other. Between the two, the old page says "Something went wrong" after sending a ticket, although the ticket is saved, and it cannot show any ticket. Make a snapshot of the volume first (`fly volumes list --app ra-tickets-api`, then `fly volumes snapshots create VOLUME_ID`): the older API cannot work with the new table.
-- **The version with the committee dashboard:** deploy the API first, then the SPA. The new page needs the new API. The old page works with both.
+- **The version with the committee dashboard and the People page:** deploy the API and then the SPA, directly after each other. Between the two, the old page cannot change a ticket or add a person. Nothing is lost. Everybody who had the page open must load it again.
 - When the tokens of the day are used up, tickets are still saved, but an admin must pick the role by hand. One person can send 20 tickets a day. Change that with `DAILY_TICKET_LIMIT_PER_USER`.
 - The API stops calling the model after 130,000 tokens a day for everybody, or 40,000 for one person (about 30 normal tickets). Change them with `DAILY_TOKEN_LIMIT` and `DAILY_TOKEN_LIMIT_PER_USER` in `api/fly.toml`, under `[env]`.
 - To see who used how many tokens in the last 7 days: `fly ssh console --app ra-tickets-api -C "ra usage_report"`. In Docker: `docker compose exec api ra usage_report`

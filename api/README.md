@@ -66,7 +66,7 @@ After the answer, the model sorts the ticket. If that fails, or the daily tokens
 
 Statuses: `new` (set by the app), `under_review`, `acting`, `postponed`, `rejected`, `closed`.
 
-`PATCH` saves everything or nothing, and leaves a missing value as it is. The answer is the ticket, or `204` without a body when you cannot see it any more. `PUT /tickets/{id}/status` and `PUT /tickets/{id}/responsible` still work, only for a page that was open before the dashboard.
+`PATCH` saves everything or nothing, and leaves a missing value as it is. The answer is the ticket, or `204` without a body when you cannot see it any more.
 
 There are two kinds of answers about a ticket. `view` says which one it is:
 
@@ -91,12 +91,21 @@ An endpoint is protected when it has a `CurrentUser` argument. That is the route
 
 Each account has a role: `resident`, `chair_person`, `treasurer` or `secretary`. The last three are the committee. Each of them handles the tickets sent to their role.
 
-An account can also be an **admin**, separate from its role. An admin sees and handles every ticket, and manages the accounts on the Members page: `GET /members`, `PUT /members` with `{"email": "...", "role": "secretary"}`, and `POST /members/remove` with `{"email": "..."}`. Everybody else gets `403`. Only the command line can make somebody an admin.
+An account can also be an **admin**, separate from its role. An admin sees and handles every ticket, and manages the accounts on the People page. Everybody else gets `403`. Only the command line can make somebody an admin.
+
+| Call | What |
+| --- | --- |
+| `GET /members` | Everybody who can log in |
+| `POST /members` | Add a person, `{"email": "...", "role": "secretary"}`. `409` when the address is already on the list. |
+| `PUT /members` | Change the role of a person, with the same body. `404` when the address is not on the list. |
+| `POST /members/remove` | Remove a person, `{"email": "..."}`. `403` for an admin. |
+
+Adding never changes a role, and a new role never adds a person. So two admins who work at the same time cannot undo each other's work by accident.
 
 ```bash
 python -m app.accounts add ben@example.com    # a resident
 python -m app.accounts add ana@example.com --role chair_person   # also changes the role of an existing account
-python -m app.accounts admin ana@example.com                     # sees all tickets and the Members page, --off takes it away
+python -m app.accounts admin ana@example.com                     # sees all tickets and the People page, --off takes it away
 python -m app.accounts list
 python -m app.accounts remove ben@example.com # ends their session at once
 ```

@@ -19,7 +19,7 @@ export default function ChangeForm({ ticket, losesReply, onSave }: Props) {
   // Only what the person chose. The rest follows the saved ticket.
   const [chosen, setChosen] = useState<TicketChange>({});
   const [asking, setAsking] = useState(false);
-  const { busy, error, done, start, clearDone } = useAction();
+  const { busy, error, done, start, clear } = useAction();
   const warningId = useId();
 
   const status = chosen.status ?? ticket.status;
@@ -33,7 +33,7 @@ export default function ChangeForm({ ticket, losesReply, onSave }: Props) {
   function choose(value: TicketChange): void {
     setChosen({ ...chosen, ...value });
     setAsking(false);
-    clearDone();
+    clear();
   }
 
   async function submit(event: FormEvent): Promise<void> {

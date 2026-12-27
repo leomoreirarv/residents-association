@@ -27,7 +27,7 @@ function FakeApp({ user, onSessionEnded, onUserChanged, logOut, logOutFailed }: 
       <h1 tabIndex={-1}>App</h1>
       <button onClick={() => setCount(count + 1)}>Count {count}</button>
       <button onClick={onSessionEnded}>End session</button>
-      <button onClick={onUserChanged}>Role: {user.role}</button>
+      <button onClick={() => onUserChanged({ ...user, role: "treasurer" })}>Role: {user.role}</button>
       <button onClick={logOut}>Log out</button>
       {logOutFailed && <p role="alert">Log out failed</p>}
     </>
@@ -129,8 +129,7 @@ describe("AuthGate", () => {
   });
 
   it("learns about a new role and keeps the app", async () => {
-    const me = vi.fn().mockResolvedValueOnce(ana).mockResolvedValue({ ...ana, role: "treasurer" });
-    const { user } = setup({ me });
+    const { user } = setup({ me: vi.fn().mockResolvedValue(ana) });
     await user.click(await screen.findByRole("button", { name: "Count 0" }));
 
     await user.click(screen.getByRole("button", { name: "Role: resident" }));

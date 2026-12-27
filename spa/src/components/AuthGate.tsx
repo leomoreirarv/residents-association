@@ -11,8 +11,8 @@ export interface Session {
   user: User;
   /** Call this when the API answers 401. */
   onSessionEnded: () => void;
-  /** Call this when the role of the user changed. */
-  onUserChanged: () => void;
+  /** Call this when the role of the person who is logged in changed. */
+  onUserChanged: (user: User) => void;
   logOut: () => void;
   logOutFailed: boolean;
 }
@@ -61,13 +61,9 @@ export default function AuthGate({ auth, renderButton, children }: Props) {
     );
   }, []);
 
-  const onUserChanged = useCallback(() => {
-    // When this fails, the page keeps the old role until the next visit. The API is not affected.
-    void auth.me().then(
-      (user) => user && setState({ status: "logged_in", user }),
-      () => undefined,
-    );
-  }, [auth]);
+  const onUserChanged = useCallback((user: User) => {
+    setState((current) => (current.status === "logged_in" ? { status: "logged_in", user } : current));
+  }, []);
 
   async function logIn(credential: string): Promise<void> {
     const user = await auth.logIn(credential);

@@ -43,8 +43,7 @@
   color: var(--muted);
 }
 
-.ticket__header,
-.ticket__choice {
+.ticket__header {
   display: flex;
   flex-wrap: wrap;
   align-items: center;

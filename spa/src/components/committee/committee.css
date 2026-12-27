@@ -39,8 +39,7 @@
   }
 }
 /* The box cuts off what sticks out, so the focus line is inside. */
-.counts__button:focus-visible,
-.table-box :focus-visible {
+.counts__button:focus-visible {
   outline-offset: -2px;
 }
 .counts__number {
@@ -62,18 +61,6 @@
   flex: 1 1 220px;
 }
 
-.table-box {
-  /* Only scrolls when the text in the browser is very large. */
-  overflow-x: auto;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-}
-.table {
-  width: 100%;
-  border-collapse: collapse;
-  font-variant-numeric: tabular-nums;
-}
 .table a {
   color: var(--link);
   text-decoration: none;
@@ -121,13 +108,10 @@
   .table__small {
     display: none;
   }
-  .table th {
+  .table .table__sort {
     padding: 0;
-    background: var(--surface-2);
-    border-bottom: 1px solid var(--border);
-    text-align: left;
   }
-  .table th button {
+  .table__sort button {
     width: 100%;
     min-height: 40px;
     padding: 0 8px;
@@ -141,23 +125,11 @@
     cursor: pointer;
   }
   /* So that very large text cannot push the summary away. */
-  .table th:nth-child(2) button {
+  .table__sort:nth-child(2) button {
     min-width: 200px;
   }
-  .table th button:hover {
+  .table__sort button:hover {
     text-decoration: underline;
-  }
-  .table td {
-    height: 44px;
-    padding: 0 8px;
-    border-bottom: 1px solid var(--border-soft);
-    white-space: nowrap;
-  }
-  .table tbody tr:last-child td {
-    border-bottom: 0;
-  }
-  .table tbody tr:hover {
-    background: var(--row-hover);
   }
   /* Takes the free space. Without max-width, a long summary would make the table wider. */
   .table .table__summary {
@@ -201,29 +173,6 @@
   }
   .filters__more .field {
     flex: 1 1 130px;
-  }
-  .table,
-  .table tbody {
-    display: block;
-  }
-  .table thead {
-    display: none;
-  }
-  .table tr {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 4px 16px;
-    padding: 8px 16px 14px;
-    border-bottom: 1px solid var(--border);
-  }
-  .table tr:last-child {
-    border-bottom: 0;
-  }
-  .table td {
-    padding: 0;
-    line-height: 1.5;
-    overflow-wrap: anywhere;
   }
   .table .table__summary {
     order: -1;

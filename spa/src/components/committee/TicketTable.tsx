@@ -11,6 +11,8 @@ import type { HandlerTicket } from "../../types";
 import Link from "../Link";
 import StatusBadge from "../tickets/StatusBadge";
 import { columnsFor } from "./columns";
+import "../table.css";
+import "./committee.css";
 
 interface Props {
   tickets: HandlerTicket[];
@@ -34,7 +36,13 @@ export default function TicketTable({ tickets, filters, isAdmin, onSort }: Props
               const order = filters.descending ? "descending" : "ascending";
               const sorted = key === filters.sort;
               return (
-                <th key={key} scope="col" role="columnheader" aria-sort={sorted ? order : undefined}>
+                <th
+                  key={key}
+                  className="table__sort"
+                  scope="col"
+                  role="columnheader"
+                  aria-sort={sorted ? order : undefined}
+                >
                   <button type="button" onClick={() => onSort(key)}>
                     {label}{" "}
                     {sorted && <span aria-hidden="true">{filters.descending ? "▼" : "▲"}</span>}

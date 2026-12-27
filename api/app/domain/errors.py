@@ -48,5 +48,13 @@ class InvalidStatus(DomainError):
     """A person cannot give a ticket this status."""
 
 
+class AlreadyMember(DomainError):
+    """The address is already on the list. Adding it again changes nothing."""
+
+
+class MemberNotFound(DomainError):
+    """The address is not on the list, for example because another admin removed it."""
+
+
 class InvalidEmail(DomainError):
     """The text is not an email address."""

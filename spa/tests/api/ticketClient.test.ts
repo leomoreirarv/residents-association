@@ -42,6 +42,7 @@ describe("ticket client", () => {
     [401, "logged_out"],
     [403, "not_allowed"],
     [404, "not_found"],
+    [409, "conflict"],
     [422, "invalid"],
     [500, "unknown"],
   ])("maps HTTP %i to the error kind %s", async (status, kind) => {
@@ -226,7 +227,8 @@ describe("members", () => {
 
   it.each([
     ["listMembers", "/members", "GET", undefined],
-    ["saveMember", "/members", "PUT", { email: "sam@example.com", role: "secretary" }],
+    ["addMember", "/members", "POST", { email: "sam@example.com", role: "secretary" }],
+    ["changeRole", "/members", "PUT", { email: "sam@example.com", role: "secretary" }],
     ["removeMember", "/members/remove", "POST", { email: "eve@example.com" }],
   ] as const)("%s calls %s", async (name, url, method, body) => {
     const fetchFn = vi.fn().mockResolvedValue(jsonResponse([wire]));
@@ -234,7 +236,8 @@ describe("members", () => {
 
     const members = await {
       listMembers: () => client.listMembers(),
-      saveMember: () => client.saveMember("sam@example.com", "secretary"),
+      addMember: () => client.addMember("sam@example.com", "secretary"),
+      changeRole: () => client.changeRole("sam@example.com", "secretary"),
       removeMember: () => client.removeMember("eve@example.com"),
     }[name]();
 

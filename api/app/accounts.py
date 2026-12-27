@@ -1,4 +1,4 @@
-"""Manage the people who can log in with Google. Admins can also do this on the Members page.
+"""Manage the people who can log in with Google. Admins can also do this on the People page.
 
     python -m app.accounts add ana@example.com --role chair_person
     python -m app.accounts add ben@example.com               (a resident)
