@@ -1,14 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { TicketApiError, createTicketClient } from "../../src/api/ticketClient";
 
-const wireResponse = {
-  ticket_priority: "high",
-  ticket_summary: "Water leak in the car park.",
-  ticket_responsible: "chair_person",
-  ticket_sentiment: "low",
-  ticket_card_type: "complaint",
-  ticket_reply: "I am sorry to hear about this experience.",
-};
+const receipt = { id: 7, message: "Thank you." };
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -19,9 +12,9 @@ function jsonResponse(body: unknown, status = 200): Response {
 
 describe("ticket client", () => {
   it("posts the text as JSON to /ticket", async () => {
-    const fetchFn = vi.fn().mockResolvedValue(jsonResponse(wireResponse));
+    const fetchFn = vi.fn().mockResolvedValue(jsonResponse(receipt));
 
-    await createTicketClient({ fetchFn }).classify("Water in the car park");
+    await createTicketClient({ fetchFn }).submit("Water in the car park");
 
     expect(fetchFn).toHaveBeenCalledTimes(1);
     const [url, init] = fetchFn.mock.calls[0];
@@ -32,26 +25,17 @@ describe("ticket client", () => {
   });
 
   it("uses the base URL when one is given", async () => {
-    const fetchFn = vi.fn().mockResolvedValue(jsonResponse(wireResponse));
+    const fetchFn = vi.fn().mockResolvedValue(jsonResponse(receipt));
 
-    await createTicketClient({ baseUrl: "http://api.test", fetchFn }).classify("Hi");
+    await createTicketClient({ baseUrl: "http://api.test", fetchFn }).submit("Hi");
 
     expect(fetchFn.mock.calls[0][0]).toBe("http://api.test/ticket");
   });
 
-  it("maps the wire format to a clean result", async () => {
-    const fetchFn = vi.fn().mockResolvedValue(jsonResponse(wireResponse));
+  it("returns the number and the text of the API", async () => {
+    const fetchFn = vi.fn().mockResolvedValue(jsonResponse(receipt));
 
-    const result = await createTicketClient({ fetchFn }).classify("Hi");
-
-    expect(result).toEqual({
-      priority: "high",
-      summary: "Water leak in the car park.",
-      responsible: "chair_person",
-      sentiment: "low",
-      cardType: "complaint",
-      reply: "I am sorry to hear about this experience.",
-    });
+    expect(await createTicketClient({ fetchFn }).submit("Hi")).toEqual(receipt);
   });
 
   it.each([
@@ -59,13 +43,12 @@ describe("ticket client", () => {
     [403, "not_allowed"],
     [404, "not_found"],
     [422, "invalid"],
-    [502, "unavailable"],
     [500, "unknown"],
   ])("maps HTTP %i to the error kind %s", async (status, kind) => {
     const fetchFn = vi.fn().mockResolvedValue(jsonResponse({ detail: "x" }, status));
 
     const error = await createTicketClient({ fetchFn })
-      .classify("Hi")
+      .submit("Hi")
       .catch((e: unknown) => e);
 
     expect(error).toBeInstanceOf(TicketApiError);
@@ -80,7 +63,7 @@ describe("ticket client", () => {
     const fetchFn = vi.fn().mockResolvedValue(response);
 
     const error = await createTicketClient({ fetchFn })
-      .classify("Hi")
+      .submit("Hi")
       .catch((e: unknown) => e);
 
     expect((error as TicketApiError).kind).toBe(kind);
@@ -90,43 +73,18 @@ describe("ticket client", () => {
     const fetchFn = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
 
     const error = await createTicketClient({ fetchFn })
-      .classify("Hi")
+      .submit("Hi")
       .catch((e: unknown) => e);
 
     expect(error).toBeInstanceOf(TicketApiError);
     expect((error as TicketApiError).kind).toBe("network");
   });
 
-  it("rejects a card type that is not on the menu", async () => {
-    const fetchFn = vi
-      .fn()
-      .mockResolvedValue(jsonResponse({ ...wireResponse, ticket_card_type: "banner" }));
-
-    const error = await createTicketClient({ fetchFn })
-      .classify("Hi")
-      .catch((e: unknown) => e);
-
-    expect(error).toBeInstanceOf(TicketApiError);
-    expect((error as TicketApiError).kind).toBe("unknown");
-  });
-
-  it("rejects a response without a card type", async () => {
-    const { ticket_card_type: _removed, ...withoutCardType } = wireResponse;
-    const fetchFn = vi.fn().mockResolvedValue(jsonResponse(withoutCardType));
-
-    const error = await createTicketClient({ fetchFn })
-      .classify("Hi")
-      .catch((e: unknown) => e);
-
-    expect(error).toBeInstanceOf(TicketApiError);
-    expect((error as TicketApiError).kind).toBe("unknown");
-  });
-
   it("rejects a 200 response with an unexpected shape", async () => {
     const fetchFn = vi.fn().mockResolvedValue(jsonResponse({ hello: "world" }));
 
     const error = await createTicketClient({ fetchFn })
-      .classify("Hi")
+      .submit("Hi")
       .catch((e: unknown) => e);
 
     expect(error).toBeInstanceOf(TicketApiError);
@@ -135,96 +93,125 @@ describe("ticket client", () => {
 });
 
 describe("saved tickets", () => {
-  const ticket = {
+  const sender = {
+    view: "sender",
     id: 7,
     status: "under_review",
     text: "Water!",
+    created_at: "2026-12-26T10:00:00Z",
+    updated_at: "2026-12-26T11:00:00Z",
+  };
+  const handler = {
+    ...sender,
+    view: "handler",
     created_by: "ben@example.com",
     mine: false,
     can_change_status: true,
-    created_at: "2026-12-26T10:00:00Z",
-    updated_at: "2026-12-26T11:00:00Z",
-    classification: wireResponse,
+    can_forward: true,
+    responsible: "treasurer",
+    classification: { priority: "high", summary: "Leak.", sentiment: "low", card_type: "urgent" },
   };
-  const message = {
-    author: null,
-    author_role: "secretary",
-    as_admin: true,
-    mine: false,
-    text: "Which floor?",
-    created_at: "2026-12-26T11:00:00Z",
+  const at = "2026-12-26T11:00:00Z";
+  const senderDetail = {
+    ticket: sender,
+    messages: [{ by: "committee", text: "Which floor?", created_at: at }],
+    history: [{ by: "committee", old: "new", new: "under_review", created_at: at }],
   };
-  const detail = { ticket, messages: [message] };
+  const author = { email: "sam@example.com", role: "secretary", as_admin: true };
+  const message = { author, mine: false, text: "Which floor?", created_at: at };
+  const handlerDetail = { ticket: handler, messages: [message], history: [] };
 
-  it("lists the tickets", async () => {
-    const fetchFn = vi.fn().mockResolvedValue(jsonResponse([ticket]));
+  const answering = (body: unknown) =>
+    createTicketClient({ fetchFn: vi.fn().mockResolvedValue(jsonResponse(body)) });
 
-    const [first] = await createTicketClient({ fetchFn }).list();
+  it("lists both kinds of tickets", async () => {
+    const unsorted = { ...handler, responsible: null, classification: null };
 
-    expect(fetchFn.mock.calls[0][0]).toBe("/tickets");
-    expect(first).toMatchObject({
+    const tickets = await answering([sender, handler, unsorted]).list();
+
+    expect(tickets[0]).toEqual({
+      view: "sender",
       id: 7,
       status: "under_review",
-      createdBy: "ben@example.com",
-      canChangeStatus: true,
+      text: "Water!",
       createdAt: "2026-12-26T10:00:00Z",
       updatedAt: "2026-12-26T11:00:00Z",
-      result: { summary: "Water leak in the car park." },
+    });
+    expect(tickets[1]).toEqual({
+      ...tickets[0],
+      view: "handler",
+      createdBy: "ben@example.com",
+      mine: false,
+      canChangeStatus: true,
+      canForward: true,
+      responsible: "treasurer",
+      result: { priority: "high", summary: "Leak.", sentiment: "low", cardType: "urgent" },
+    });
+    expect(tickets[2]).toMatchObject({ responsible: null, result: null });
+  });
+
+  it("maps the ticket of a sender", async () => {
+    expect(await answering(senderDetail).open(7)).toMatchObject({
+      view: "sender",
+      messages: [{ by: "committee", text: "Which floor?", createdAt: at }],
+      changes: [{ by: "committee", status: "under_review", createdAt: at }],
     });
   });
 
-  it("allows nothing extra when an older API does not send the new fields", async () => {
-    const { can_change_status: _can, ...oldTicket } = ticket;
-    const { as_admin: _admin, ...oldMessage } = message;
-    const body = { ticket: oldTicket, messages: [oldMessage] };
-    const fetchFn = vi.fn().mockResolvedValue(jsonResponse(body));
-
-    const result = await createTicketClient({ fetchFn }).open(7);
-
-    expect(result.ticket.canChangeStatus).toBe(false);
-    expect(result.messages[0].asAdmin).toBe(false);
+  it("maps the ticket of the committee", async () => {
+    expect(await answering(handlerDetail).open(7)).toMatchObject({
+      view: "handler",
+      messages: [
+        {
+          author: { email: "sam@example.com", role: "secretary", asAdmin: true },
+          mine: false,
+          text: "Which floor?",
+          createdAt: at,
+        },
+      ],
+    });
   });
 
   it.each([
     ["open", "/tickets/7", "GET", undefined],
     ["setStatus", "/tickets/7/status", "PUT", { status: "closed" }],
+    ["forward", "/tickets/7/responsible", "PUT", { responsible: "secretary" }],
     ["reply", "/tickets/7/messages", "POST", { text: "Hi" }],
   ] as const)("%s calls %s", async (name, url, method, body) => {
-    const fetchFn = vi.fn().mockResolvedValue(jsonResponse(detail));
+    const fetchFn = vi.fn().mockResolvedValue(jsonResponse(handlerDetail));
     const client = createTicketClient({ fetchFn });
 
-    const result = await {
+    await {
       open: () => client.open(7),
       setStatus: () => client.setStatus(7, "closed"),
+      forward: () => client.forward(7, "secretary"),
       reply: () => client.reply(7, "Hi"),
     }[name]();
 
     const [calledUrl, init] = fetchFn.mock.calls[0];
     expect([calledUrl, init.method]).toEqual([url, method]);
     expect(init.body && JSON.parse(init.body)).toEqual(body);
-    expect(result.messages).toEqual([
-      {
-        author: null,
-        authorRole: "secretary",
-        asAdmin: true,
-        mine: false,
-        text: "Which floor?",
-        createdAt: "2026-12-26T11:00:00Z",
-      },
-    ]);
+  });
+
+  it("forward returns null when the ticket is not visible any more", async () => {
+    const fetchFn = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+
+    expect(await createTicketClient({ fetchFn }).forward(7, "secretary")).toBeNull();
   });
 
   it.each([
-    { ticket: { ...ticket, status: "done" }, messages: [] },
-    { ticket, messages: [{ ...message, author_role: "king" }] },
-    { ticket },
+    { ...senderDetail, ticket: { ...sender, status: "done" } },
+    { ...senderDetail, ticket: { ...sender, view: "king" } },
+    { ...senderDetail, messages: [{ by: "secretary", text: "x", created_at: at }] },
+    { ...handlerDetail, messages: [{ ...message, author: { ...author, role: "king" } }] },
+    {
+      ...handlerDetail,
+      ticket: { ...handler, classification: { ...handler.classification, card_type: "banner" } },
+    },
+    { ticket: sender },
     null,
   ])("rejects an unexpected shape %#", async (body) => {
-    const fetchFn = vi.fn().mockResolvedValue(jsonResponse(body));
-
-    await expect(createTicketClient({ fetchFn }).open(7)).rejects.toMatchObject({
-      kind: "unknown",
-    });
+    await expect(answering(body).open(7)).rejects.toMatchObject({ kind: "unknown" });
   });
 });
 

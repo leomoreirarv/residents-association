@@ -3,6 +3,7 @@ import logging
 import pytest
 from langchain_core.language_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage
+from langchain_core.output_parsers import PydanticOutputParser
 from langchain_core.runnables import RunnableLambda
 
 from app.adapters.llm.langchain_classifier import (
@@ -28,7 +29,6 @@ def llm_output(**overrides) -> LLMTicketOutput:
         "responsible": Responsible.SECRETARY,
         "sentiment": Sentiment.NORMAL,
         "card_type": CardType.GENERAL,
-        "reply": "Thank you for your message.",
     }
     values.update(overrides)
     return LLMTicketOutput(**values)
@@ -53,19 +53,17 @@ def test_maps_llm_output_to_domain_classification():
             responsible=Responsible.CHAIR_PERSON,
             sentiment=Sentiment.LOW,
             card_type=CardType.URGENT,
-            reply="I am sorry to hear about this experience.",
         )
     )
 
-    result = LangChainTicketClassifier(chain).classify("The lift is broken").classification
+    answer = LangChainTicketClassifier(chain).classify("The lift is broken")
 
-    assert result == TicketClassification(
+    assert answer.responsible is Responsible.CHAIR_PERSON
+    assert answer.classification == TicketClassification(
         priority=Priority.HIGH,
         summary="Lift is out of order.",
-        responsible=Responsible.CHAIR_PERSON,
         sentiment=Sentiment.LOW,
         card_type=CardType.URGENT,
-        reply="I am sorry to hear about this experience.",
     )
 
 
@@ -90,13 +88,6 @@ def test_chain_errors_become_classification_failed():
 
 def test_summary_over_the_limit_becomes_classification_failed():
     chain = chain_returning(llm_output(summary="a" * 301))
-
-    with pytest.raises(ClassificationFailed):
-        LangChainTicketClassifier(chain).classify("Long ticket")
-
-
-def test_reply_over_the_limit_becomes_classification_failed():
-    chain = chain_returning(llm_output(reply="a" * 501))
 
     with pytest.raises(ClassificationFailed):
         LangChainTicketClassifier(chain).classify("Long ticket")
@@ -138,14 +129,13 @@ def test_chain_builds_a_prompt_with_the_ticket_and_asks_for_structured_output():
     joined = " ".join(str(m.content) for m in llm.messages)
     assert "Noise from flat 4 at night" in joined
     assert "300" in joined
-    assert "500" in joined
     for word in ("chair_person", "treasurer", "secretary", "high", "medium", "low", "normal"):
         assert word in joined
     for word in ("card_type", "urgent", "question", "complaint", "general"):
         assert word in joined
 
 
-def test_prompt_explains_sentiment_and_asks_for_a_generic_reply():
+def test_prompt_explains_sentiment_and_asks_for_no_reply():
     llm = FakeChatModel(llm_output())
 
     build_ticket_chain(llm).invoke({"ticket_text": "Any text"})
@@ -153,21 +143,45 @@ def test_prompt_explains_sentiment_and_asks_for_a_generic_reply():
     system = str(llm.messages[0].content).lower()
     assert "sentiment" in system
     assert "negative" in system and "positive" in system
-    assert "reply" in system
-    assert "do not promise" in system
+    assert "reply" not in system
+    assert "reply" not in LLMTicketOutput.model_fields
 
 
-def test_failure_logs_the_original_error_with_traceback(caplog):
-    error = RuntimeError("401 invalid x-api-key")
-    caplog.set_level(logging.INFO)
+def test_failure_logs_the_type_and_the_status_but_not_the_message(caplog):
+    class AuthenticationError(Exception):
+        status_code = 401
+
+    caplog.set_level(logging.DEBUG)
 
     with pytest.raises(ClassificationFailed):
-        LangChainTicketClassifier(chain_raising(error)).classify("Secret ticket text")
+        LangChainTicketClassifier(chain_raising(AuthenticationError("Secret text"))).classify("Hi")
 
-    failures = [r for r in caplog.records if r.levelno >= logging.ERROR]
-    assert len(failures) == 1
-    assert failures[0].exc_info[1] is error
-    assert "RuntimeError" in failures[0].getMessage()
+    [failure] = [r for r in caplog.records if r.levelno >= logging.ERROR]
+    assert "AuthenticationError (status_code=401)" in failure.getMessage()
+    assert failure.exc_info is None
+    assert "Secret text" not in caplog.text
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        '{"priority": "low", "summary": "Mrs Smith in flat 4',
+        '{"priority": "Mrs Smith", "summary": "Mrs Smith in flat 4"}',
+        "I cannot help with Mrs Smith.",
+    ],
+    ids=["cut off", "wrong value", "refusal"],
+)
+def test_an_answer_that_does_not_parse_is_not_in_the_log(caplog, answer):
+    caplog.set_level(logging.DEBUG)
+    model = GenericFakeChatModel(messages=iter([AIMessage(content=answer)]))
+    parser = PydanticOutputParser(pydantic_object=LLMTicketOutput)
+    chain = RunnableLambda(lambda _inputs: "prompt") | model | parser
+
+    with pytest.raises(ClassificationFailed):
+        LangChainTicketClassifier(chain).classify("Hi")
+
+    assert "OutputParserException" in caplog.text
+    assert "Smith" not in caplog.text
 
 
 def test_invalid_model_output_is_logged_as_an_error(caplog):
@@ -183,13 +197,13 @@ def test_invalid_model_output_is_logged_as_an_error(caplog):
     )
 
 
-def test_success_logs_duration_and_result_but_not_the_ticket_or_the_reply(caplog):
+def test_success_logs_duration_and_result_but_not_the_ticket_or_the_summary(caplog):
     caplog.set_level(logging.INFO)
     chain = chain_returning(
         llm_output(
             priority=Priority.MEDIUM,
             sentiment=Sentiment.HIGH,
-            reply="That is great to hear, thank you!",
+            summary="Flat 4 is loud.",
         )
     )
 
@@ -201,7 +215,7 @@ def test_success_logs_duration_and_result_but_not_the_ticket_or_the_reply(caplog
         for m in messages
     )
     assert not any("Private resident complaint" in m for m in messages)
-    assert not any("great to hear" in m for m in messages)
+    assert not any("Flat 4" in m for m in messages)
 
 
 def chain_with_usage(output):

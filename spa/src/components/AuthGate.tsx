@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import type { AuthClient } from "../api/authClient";
 import type { RenderGoogleButton } from "../api/googleButton";
+import { focusTitle } from "../lib/focus";
+import { replacePage } from "../lib/router";
 import type { User } from "../types";
 import LoginPage from "./LoginPage";
 import "./AuthGate.css";
@@ -22,13 +24,14 @@ interface Props {
 type State =
   | { status: "checking" }
   | { status: "failed" }
-  | { status: "logged_out" }
+  | { status: "logged_out"; byButton?: boolean }
   | { status: "logged_in" | "expired"; user: User };
 
 /** Shows the login page or the app. This is for the user only: the API does the real check. */
 export default function AuthGate({ auth, renderButton, children }: Props) {
   const [state, setState] = useState<State>({ status: "checking" });
   const [logOutFailed, setLogOutFailed] = useState(false);
+  const justLoggedIn = useRef(false);
 
   useEffect(() => {
     let ignore = false;
@@ -43,6 +46,12 @@ export default function AuthGate({ auth, renderButton, children }: Props) {
       ignore = true;
     };
   }, [auth]);
+
+  useEffect(() => {
+    if (state.status !== "logged_in" || !justLoggedIn.current) return;
+    justLoggedIn.current = false;
+    focusTitle(); // the login button is gone
+  }, [state]);
 
   const onSessionEnded = useCallback(() => {
     setState((current) =>
@@ -59,14 +68,18 @@ export default function AuthGate({ auth, renderButton, children }: Props) {
   }, [auth]);
 
   async function logIn(credential: string): Promise<void> {
-    setState({ status: "logged_in", user: await auth.logIn(credential) });
+    const user = await auth.logIn(credential);
+    justLoggedIn.current = true;
+    setState({ status: "logged_in", user });
   }
 
   async function logOut(): Promise<void> {
     setLogOutFailed(false);
     try {
       await auth.logOut();
-      setState({ status: "logged_out" });
+      // The next person must not start on the last page of this one.
+      replacePage("/");
+      setState({ status: "logged_out", byButton: true });
     } catch {
       setLogOutFailed(true);
     }
@@ -81,7 +94,14 @@ export default function AuthGate({ auth, renderButton, children }: Props) {
     );
   }
   if (state.status === "logged_out") {
-    return <LoginPage auth={auth} renderButton={renderButton} onLogIn={logIn} />;
+    return (
+      <LoginPage
+        auth={auth}
+        renderButton={renderButton}
+        focus={state.byButton}
+        onLogIn={logIn}
+      />
+    );
   }
 
   const expired = state.status === "expired";
@@ -92,14 +112,19 @@ export default function AuthGate({ auth, renderButton, children }: Props) {
           auth={auth}
           renderButton={renderButton}
           notice="Please log in again to continue."
+          focus
           onLogIn={logIn}
         />
       )}
-      {/* Hidden, not removed, so the conversation is still there after the same person logs in. */}
+      {/* Hidden, not removed, so an unfinished text is still there after the same person logs in. */}
       <div key={state.user.email} hidden={expired}>
         <div className="gate__bar">
-          {logOutFailed && <span role="alert">Log out failed. Please try again.</span>}
-          <span>{state.user.email}</span>
+          {logOutFailed && (
+            <span className="error" role="alert">
+              Log out failed. Please try again.
+            </span>
+          )}
+          <span className="gate__email">{state.user.email}</span>
           <button type="button" className="button gate__logout" onClick={logOut}>
             Log out
           </button>

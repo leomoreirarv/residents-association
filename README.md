@@ -1,9 +1,9 @@
-# RA Ticket Classifier
+# Residents Association
 
 | Folder | What it is |
 | --- | --- |
-| `api/` | FastAPI + LangChain service. `POST /ticket` sorts a message and writes a short reply. |
-| `spa/` | React chat page (dark mode) that calls the API. It shows a card for each ticket type. |
+| `api/` | FastAPI + LangChain service. Saves the tickets, decides who may see and do what, and lets the model sort each new ticket for the committee. |
+| `spa/` | React page that calls the API. Residents send and follow tickets, the committee answers them. |
 
 Each folder has its own README and its own tests. The technical decisions are in [docs/ADR.md](docs/ADR.md), and how the screens should look is in [docs/DESIGN.md](docs/DESIGN.md).
 
@@ -55,7 +55,7 @@ How it works:
 
 - `api/Dockerfile` builds the Python service. The API key is read from `api/.env` when the container starts. It is not copied into the image.
 - `spa/Dockerfile` builds the React app with Node, then serves the files with nginx. Node is not in the final image.
-- nginx forwards `/ticket`, `/tickets`, `/members`, `/login`, `/logout`, `/me` and `/config` to the API inside the Docker network, so the browser needs no CORS setup.
+- nginx forwards the calls under `/api` to the API inside the Docker network, without the prefix, so the browser needs no CORS setup. Every other address, such as `/tickets/12`, is a page.
 - The accounts, token counts and tickets are in the `usage-data` volume. `docker compose down` keeps it, `docker compose down -v` deletes it.
 - Compose starts the SPA only after the API passes its health check.
 
@@ -116,6 +116,8 @@ Open the address that `fly deploy` prints.
 
 **Notes**
 
+- **The version that saves tickets before it sorts them:** deploy the API and then the SPA, directly after each other. Between the two, the old page says "Something went wrong" after sending a ticket, although the ticket is saved, and it cannot show any ticket. Make a snapshot of the volume first (`fly volumes list --app ra-tickets-api`, then `fly volumes snapshots create VOLUME_ID`): the older API cannot work with the new table.
+- When the tokens of the day are used up, tickets are still saved, but an admin must pick the role by hand. One person can send 20 tickets a day. Change that with `DAILY_TICKET_LIMIT_PER_USER`.
 - The API stops calling the model after 130,000 tokens a day for everybody, or 40,000 for one person (about 30 normal tickets). Change them with `DAILY_TOKEN_LIMIT` and `DAILY_TOKEN_LIMIT_PER_USER` in `api/fly.toml`, under `[env]`.
 - To see who used how many tokens in the last 7 days: `fly ssh console --app ra-tickets-api -C "ra usage_report"`. In Docker: `docker compose exec api ra usage_report`
 - nginx allows 6 tickets per minute for each client, because every ticket costs a model call. It allows 5 logins per minute, because each login makes the API contact Google.

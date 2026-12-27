@@ -2,10 +2,15 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import NamedTuple
 
-from app.application.classify_ticket import ClassifyTicket
 from app.application.ports import TicketStore
 from app.domain.access import Action, can, handles, sign, visible_tickets
-from app.domain.errors import InvalidMessage, InvalidStatus, NotAllowed, TicketNotFound
+from app.domain.errors import (
+    InvalidMessage,
+    InvalidStatus,
+    NotAllowed,
+    TicketNotFound,
+    TooManyTickets,
+)
 from app.domain.ticket import (
     MESSAGE_MAX_LENGTH,
     Change,
@@ -14,6 +19,7 @@ from app.domain.ticket import (
     Responsible,
     Ticket,
     TicketStatus,
+    clean_ticket_text,
 )
 from app.domain.user import User
 
@@ -33,18 +39,27 @@ class Tickets:
 
     def __init__(
         self,
-        classify: ClassifyTicket,
         store: TicketStore,
+        daily_limit_per_user: int,
         now: Callable[[], datetime] = now_utc,
     ) -> None:
-        self._classify = classify
         self._store = store
+        self._daily_limit_per_user = daily_limit_per_user
         self._now = now
 
     def submit(self, text: str, user: User) -> Ticket:
-        """Nothing is saved when the text is not valid or the model fails."""
-        classification = self._classify.execute(text, user=user.email)
-        return self._store.add(user.email, text.strip(), classification, self._now())
+        """Only saves. The model sorts the ticket later, see SortTickets."""
+        cleaned = clean_ticket_text(text)
+        now = self._now()
+        # A day starts at 00:00 UTC. A few tickets at the same moment can pass together:
+        # that is fine, because the limit only has to stop somebody from filling the disk.
+        today = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        if self._store.count_since(user.email, today) >= self._daily_limit_per_user:
+            raise TooManyTickets(
+                f"You can send {self._daily_limit_per_user} tickets a day. "
+                "Please try again tomorrow."
+            )
+        return self._store.add(user.email, cleaned, now)
 
     def visible_to(self, user: User) -> list[Ticket]:
         return self._store.all(visible_tickets(user))

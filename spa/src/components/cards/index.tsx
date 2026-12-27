@@ -1,10 +1,9 @@
 import type { ComponentType } from "react";
-import type { CardType } from "../../types";
+import type { CardType, TicketResult } from "../../types";
 import ComplaintCard from "./ComplaintCard";
-import FallbackCard from "./FallbackCard";
 import GeneralCard from "./GeneralCard";
 import QuestionCard from "./QuestionCard";
-import type { CardProps } from "./TicketCardShell";
+import TicketCardShell, { type CardProps } from "./TicketCardShell";
 import UrgentCard from "./UrgentCard";
 
 /**
@@ -18,10 +17,15 @@ export const cardComponents: Record<CardType, ComponentType<CardProps>> = {
   general: GeneralCard,
 };
 
-/** Picks the card for the result. An unknown card_type shows the fallback card. */
-export function TicketCard({ result }: CardProps) {
-  const Card = Object.hasOwn(cardComponents, result.cardType)
-    ? cardComponents[result.cardType]
-    : FallbackCard;
-  return <Card result={result} />;
+type TicketCardProps = Omit<CardProps, "result"> & { result: TicketResult | null };
+
+/** Picks the card for the result. The API client lets no unknown card_type through. */
+export function TicketCard({ result, responsible }: TicketCardProps) {
+  if (!result) {
+    return (
+      <TicketCardShell result={null} responsible={responsible} type="none" title="Not sorted" />
+    );
+  }
+  const Card = cardComponents[result.cardType];
+  return <Card result={result} responsible={responsible} />;
 }

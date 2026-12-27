@@ -1,12 +1,17 @@
-import { ROLES, toUser } from "../lib/roles";
+import { RESPONSIBLES, ROLES, toUser } from "../lib/roles";
 import { STATUS_CHOICES } from "../lib/status";
 import type {
   CardType,
-  Message,
+  HandlerMessage,
+  HandlerTicket,
   Priority,
+  Receipt,
   Responsible,
   Role,
   SavedTicket,
+  SenderAuthor,
+  SenderDetail,
+  SenderTicket,
   Sentiment,
   TicketDetail,
   TicketResult,
@@ -16,7 +21,6 @@ import type {
 
 export type ErrorKind =
   | "invalid"
-  | "unavailable"
   | "logged_out"
   | "too_fast"
   | "daily_limit"
@@ -40,18 +44,16 @@ export class TicketApiError extends Error {
   }
 }
 
-/** Port: anything that can classify a ticket text. The UI depends only on this. */
-export interface TicketClient {
-  classify(text: string): Promise<TicketResult>;
-}
-
-/** Port: the saved tickets. Every method can throw TicketApiError. */
+/** Port: the tickets. Every method can throw TicketApiError. */
 export interface SavedTicketsClient {
+  submit(text: string): Promise<Receipt>;
   /** The API decides which tickets this person may see. Newest first. */
   list(): Promise<SavedTicket[]>;
   open(id: number): Promise<TicketDetail>;
   /** Only when canChangeStatus is true. */
   setStatus(id: number, status: TicketStatus): Promise<TicketDetail>;
+  /** Only when canForward is true. null when this person cannot see the ticket any more. */
+  forward(id: number, responsible: Responsible): Promise<TicketDetail | null>;
   reply(id: number, text: string): Promise<TicketDetail>;
 }
 
@@ -63,7 +65,7 @@ export interface MembersClient {
   removeMember(email: string): Promise<User[]>;
 }
 
-export type ApiClient = TicketClient & SavedTicketsClient & MembersClient;
+export type ApiClient = SavedTicketsClient & MembersClient;
 
 interface Options {
   baseUrl?: string;
@@ -71,17 +73,16 @@ interface Options {
 }
 
 const PRIORITIES: Priority[] = ["high", "medium", "low"];
-const RESPONSIBLES: Responsible[] = ["chair_person", "treasurer", "secretary"];
 const SENTIMENTS: Sentiment[] = ["low", "normal", "high"];
 const CARD_TYPES: CardType[] = ["urgent", "question", "complaint", "general"];
 const STATUSES: TicketStatus[] = ["new", ...STATUS_CHOICES];
+const SENDER_AUTHORS: SenderAuthor[] = ["you", "committee"];
 
 function kindForStatus(status: number): ErrorKind {
   if (status === 401) return "logged_out";
   if (status === 403) return "not_allowed";
   if (status === 404) return "not_found";
   if (status === 422) return "invalid";
-  if (status === 502) return "unavailable";
   return "unknown";
 }
 
@@ -92,79 +93,114 @@ async function kindFor(response: Response): Promise<ErrorKind> {
   return body?.code === "daily_limit" ? "daily_limit" : "too_fast";
 }
 
-function oneOf<T extends string>(value: unknown, allowed: T[]): T | undefined {
-  return allowed.find((item) => item === value);
-}
-
 function unexpectedResponse(): TicketApiError {
   return new TicketApiError("unknown", "The API returned an unexpected response.");
 }
 
-/** Maps the wire format of the API to the type the UI uses. */
-function toResult(body: unknown): TicketResult {
-  const data = (body ?? {}) as Record<string, unknown>;
-  const priority = oneOf(data.ticket_priority, PRIORITIES);
-  const responsible = oneOf(data.ticket_responsible, RESPONSIBLES);
-  const sentiment = oneOf(data.ticket_sentiment, SENTIMENTS);
-  const cardType = oneOf(data.ticket_card_type, CARD_TYPES);
-  const summary = data.ticket_summary;
-  const reply = data.ticket_reply;
+type Wire = Record<string, unknown>;
 
-  if (
-    !priority ||
-    !responsible ||
-    !sentiment ||
-    !cardType ||
-    typeof summary !== "string" ||
-    typeof reply !== "string"
-  ) {
-    throw unexpectedResponse();
-  }
-  return { priority, summary, responsible, sentiment, cardType, reply };
+/** Any body as an object, so that a wrong shape gives missing fields and not a crash. */
+const toWire = (body: unknown): Wire => (body ?? {}) as Wire;
+
+function text(value: unknown): string {
+  if (typeof value !== "string") throw unexpectedResponse();
+  return value;
 }
 
-function toSavedTicket(body: unknown): SavedTicket {
-  const data = (body ?? {}) as Record<string, unknown>;
-  const { id, text, mine, created_by: createdBy, created_at: createdAt } = data;
-  const updatedAt = data.updated_at;
-  const status = oneOf(data.status, STATUSES);
-  if (
-    typeof id !== "number" ||
-    typeof text !== "string" ||
-    typeof mine !== "boolean" ||
-    typeof createdBy !== "string" ||
-    typeof createdAt !== "string" ||
-    typeof updatedAt !== "string" ||
-    !status
-  ) {
-    throw unexpectedResponse();
-  }
-  const result = toResult(data.classification);
-  const canChangeStatus = data.can_change_status === true;
-  return { id, status, text, createdBy, mine, canChangeStatus, createdAt, updatedAt, result };
+function known<T extends string>(value: unknown, allowed: T[]): T {
+  const found = allowed.find((item) => item === value);
+  if (!found) throw unexpectedResponse();
+  return found;
 }
 
-function toMessage(body: unknown): Message {
-  const data = (body ?? {}) as Record<string, unknown>;
-  const { author, text, mine, created_at: createdAt } = data;
-  const authorRole = oneOf(data.author_role, ROLES);
-  if (
-    (author !== null && typeof author !== "string") ||
-    typeof text !== "string" ||
-    typeof mine !== "boolean" ||
-    typeof createdAt !== "string" ||
-    !authorRole
-  ) {
-    throw unexpectedResponse();
-  }
-  const asAdmin = data.as_admin === true;
-  return { author, authorRole, asAdmin, mine, text, createdAt };
+function list<T>(value: unknown, toItem: (item: Wire) => T): T[] {
+  if (!Array.isArray(value)) throw unexpectedResponse();
+  return value.map((item) => toItem(toWire(item)));
+}
+
+function toReceipt(body: unknown): Receipt {
+  const { id, message } = toWire(body);
+  if (typeof id !== "number") throw unexpectedResponse();
+  return { id, message: text(message) };
+}
+
+function toResult(body: unknown): TicketResult | null {
+  if (body === null) return null;
+  const data = toWire(body);
+  return {
+    priority: known(data.priority, PRIORITIES),
+    summary: text(data.summary),
+    sentiment: known(data.sentiment, SENTIMENTS),
+    cardType: known(data.card_type, CARD_TYPES),
+  };
+}
+
+function toSenderTicket(data: Wire): SenderTicket {
+  if (typeof data.id !== "number") throw unexpectedResponse();
+  return {
+    view: "sender",
+    id: data.id,
+    status: known(data.status, STATUSES),
+    text: text(data.text),
+    createdAt: text(data.created_at),
+    updatedAt: text(data.updated_at),
+  };
+}
+
+function toHandlerTicket(data: Wire): HandlerTicket {
+  return {
+    ...toSenderTicket(data),
+    view: "handler",
+    createdBy: text(data.created_by),
+    mine: data.mine === true,
+    canChangeStatus: data.can_change_status === true,
+    canForward: data.can_forward === true,
+    responsible: data.responsible === null ? null : known(data.responsible, RESPONSIBLES),
+    result: toResult(data.classification),
+  };
+}
+
+function toSavedTicket(data: Wire): SavedTicket {
+  const view = known(data.view, ["sender", "handler"]);
+  return view === "handler" ? toHandlerTicket(data) : toSenderTicket(data);
+}
+
+function toSenderDetail(ticket: SenderTicket, body: Wire): SenderDetail {
+  return {
+    view: "sender",
+    ticket,
+    messages: list(body.messages, (item) => ({
+      by: known(item.by, SENDER_AUTHORS),
+      text: text(item.text),
+      createdAt: text(item.created_at),
+    })),
+    changes: list(body.history, (item) => ({
+      by: known(item.by, SENDER_AUTHORS),
+      status: known(item.new, STATUSES),
+      createdAt: text(item.created_at),
+    })),
+  };
+}
+
+function toHandlerMessage(item: Wire): HandlerMessage {
+  const author = toWire(item.author);
+  return {
+    author: {
+      email: text(author.email),
+      role: known(author.role, ROLES),
+      asAdmin: author.as_admin === true,
+    },
+    mine: item.mine === true,
+    text: text(item.text),
+    createdAt: text(item.created_at),
+  };
 }
 
 function toDetail(body: unknown): TicketDetail {
-  const { ticket, messages } = (body ?? {}) as Record<string, unknown>;
-  if (!Array.isArray(messages)) throw unexpectedResponse();
-  return { ticket: toSavedTicket(ticket), messages: messages.map(toMessage) };
+  const data = toWire(body);
+  const ticket = toSavedTicket(toWire(data.ticket));
+  if (ticket.view === "sender") return toSenderDetail(ticket, data);
+  return { view: "handler", ticket, messages: list(data.messages, toHandlerMessage) };
 }
 
 function toMembers(body: unknown): User[] {
@@ -204,14 +240,12 @@ export function createTicketClient({ baseUrl = "", fetchFn }: Options = {}): Api
   }
 
   return {
-    async classify(text) {
-      return toResult(await request("/ticket", "POST", { text }));
+    async submit(text) {
+      return toReceipt(await request("/ticket", "POST", { text }));
     },
 
     async list() {
-      const body = await request("/tickets");
-      if (!Array.isArray(body)) throw unexpectedResponse();
-      return body.map(toSavedTicket);
+      return list(await request("/tickets"), toSavedTicket);
     },
 
     async open(id) {
@@ -220,6 +254,12 @@ export function createTicketClient({ baseUrl = "", fetchFn }: Options = {}): Api
 
     async setStatus(id, status) {
       return toDetail(await request(`/tickets/${id}/status`, "PUT", { status }));
+    },
+
+    async forward(id, responsible) {
+      const body = await request(`/tickets/${id}/responsible`, "PUT", { responsible });
+      // 204, without a body.
+      return body === null ? null : toDetail(body);
     },
 
     async reply(id, text) {

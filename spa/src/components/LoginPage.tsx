@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { LoginError, type AuthClient, type LoginErrorKind } from "../api/authClient";
 import type { RenderGoogleButton } from "../api/googleButton";
+import { APP_NAME } from "./PageTitle";
 import "./LoginPage.css";
 
 interface Props {
@@ -8,6 +9,8 @@ interface Props {
   renderButton: RenderGoogleButton;
   /** Shown above the button, for example after the session ended. */
   notice?: string;
+  /** Move the focus to the title. Not on the first load, where the browser decides. */
+  focus?: boolean;
   onLogIn: (credential: string) => Promise<void>;
 }
 
@@ -19,7 +22,8 @@ const ERROR_MESSAGES: Record<LoginErrorKind, string> = {
   unavailable: "Cannot log in right now. Please try again.",
 };
 
-export default function LoginPage({ auth, renderButton, notice, onLogIn }: Props) {
+export default function LoginPage({ auth, renderButton, notice, focus = false, onLogIn }: Props) {
+  const heading = useRef<HTMLHeadingElement>(null);
   const button = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string>();
   // Google keeps the first callback, so it goes through a ref to reach the latest onLogIn.
@@ -57,14 +61,31 @@ export default function LoginPage({ auth, renderButton, notice, onLogIn }: Props
     };
   }, [auth, renderButton]);
 
+  useEffect(() => {
+    if (focus) heading.current?.focus();
+  }, [focus]);
+
+  useEffect(() => {
+    const previous = document.title;
+    document.title = `Log in, ${APP_NAME}`;
+    return () => {
+      document.title = previous;
+    };
+  }, []);
+
   return (
     <main className="login">
-      <h1 className="login__title">RA Assistant</h1>
-      <p className="login__notice">{notice ?? "Log in with the email address you gave the committee."}</p>
+      <p className="login__app">{APP_NAME}</p>
+      <h1 ref={heading} tabIndex={-1} className="title" aria-describedby="login-notice">
+        Log in
+      </h1>
+      <p id="login-notice" className="login__notice">
+        {notice ?? "Log in with the email address you gave the committee."}
+      </p>
       {/* Google fills this in. The height keeps the page from jumping. */}
       <div ref={button} className="login__button" />
       {error && (
-        <p className="login__error" role="alert">
+        <p className="error" role="alert">
           {error}
         </p>
       )}

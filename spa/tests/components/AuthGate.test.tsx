@@ -6,6 +6,7 @@ import { LoginError, type AuthClient } from "../../src/api/authClient";
 import type { RenderGoogleButton } from "../../src/api/googleButton";
 import AuthGate, { type Session } from "../../src/components/AuthGate";
 import type { User } from "../../src/types";
+import { typeAddress } from "../fakes";
 
 const ana: User = { email: "ana@example.com", role: "resident", isAdmin: false };
 const ben: User = { email: "ben@example.com", role: "resident", isAdmin: false };
@@ -23,6 +24,7 @@ function FakeApp({ user, onSessionEnded, onUserChanged }: Session) {
   const [count, setCount] = useState(0);
   return (
     <>
+      <h1 tabIndex={-1}>App</h1>
       <button onClick={() => setCount(count + 1)}>Count {count}</button>
       <button onClick={onSessionEnded}>End session</button>
       <button onClick={onUserChanged}>Role: {user.role}</button>
@@ -54,6 +56,7 @@ describe("AuthGate", () => {
   it("shows the app after a login", async () => {
     const { auth, user } = setup();
 
+    expect(await screen.findByRole("heading", { name: "Log in" })).not.toHaveFocus();
     await logIn(user);
 
     expect(auth.logIn).toHaveBeenCalledWith("token for id-1");
@@ -81,19 +84,23 @@ describe("AuthGate", () => {
     expect(screen.getByRole("button", { name: "Sign in with Google" })).toBeVisible();
   });
 
-  it("keeps the conversation when the same person logs in again", async () => {
+  it("keeps the work when the same person logs in again", async () => {
     const { user } = setup({ me: vi.fn().mockResolvedValue(ana) });
     await user.click(await screen.findByRole("button", { name: "Count 0" }));
 
     await user.click(screen.getByRole("button", { name: "End session" }));
     expect(screen.getByText("Please log in again to continue.")).toBeVisible();
     expect(screen.getByText("Count 1")).not.toBeVisible();
+    const title = screen.getByRole("heading", { name: "Log in" });
+    expect(title).toHaveFocus();
+    expect(title).toHaveAccessibleDescription("Please log in again to continue.");
     await logIn(user);
 
     expect(await screen.findByRole("button", { name: "Count 1" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "App" })).toHaveFocus();
   });
 
-  it("does not show the conversation to a different person", async () => {
+  it("does not show the work to a different person", async () => {
     const { user } = setup({
       me: vi.fn().mockResolvedValue(ana),
       logIn: vi.fn().mockResolvedValue(ben),
@@ -123,6 +130,21 @@ describe("AuthGate", () => {
     await user.click(await screen.findByRole("button", { name: "Log out" }));
 
     expect(await screen.findByRole("button", { name: "Sign in with Google" })).toBeVisible();
+  });
+
+  it("opens a link after the login, and starts over after a log out", async () => {
+    typeAddress("/tickets/12");
+    const { user } = setup();
+
+    await logIn(user);
+    await screen.findByRole("button", { name: "Count 0" });
+    expect(window.location.pathname).toBe("/tickets/12");
+
+    await user.click(screen.getByRole("button", { name: "Log out" }));
+    await screen.findByRole("button", { name: "Sign in with Google" });
+    expect(window.location.pathname).toBe("/");
+    expect(document.title).toBe("Log in, Residents Association");
+    expect(screen.getByRole("heading", { name: "Log in" })).toHaveFocus();
   });
 
   it("says so when the log out failed", async () => {

@@ -3,15 +3,12 @@ import { describe, expect, it } from "vitest";
 import { TicketCard, cardComponents } from "../../../src/components/cards";
 import type { CardType, TicketResult } from "../../../src/types";
 
-function resultWith(cardType: string): TicketResult {
+function resultWith(cardType: CardType): TicketResult {
   return {
     priority: "medium",
     summary: "Noise from flat 4.",
-    responsible: "secretary",
     sentiment: "low",
-    // The cast lets a test send a value that the type system does not allow.
-    cardType: cardType as CardType,
-    reply: "Thank you for your message.",
+    cardType,
   };
 }
 
@@ -30,19 +27,18 @@ describe("card map", () => {
     ["question", "Question"],
     ["complaint", "Complaint"],
     ["general", "General"],
-  ])("shows the %s card with the title %s", (cardType, title) => {
-    const { container } = render(<TicketCard result={resultWith(cardType)} />);
+  ] as const)("shows the %s card with the title %s", (cardType, title) => {
+    const { container } = render(<TicketCard result={resultWith(cardType)} responsible="secretary" />);
 
     expect(container.querySelector(`[data-card-type="${cardType}"]`)).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: title })).toBeInTheDocument();
   });
 
-  it.each(["urgent", "question", "complaint", "general"])(
-    "the %s card shows the reply, the summary and the badges",
+  it.each(["urgent", "question", "complaint", "general"] as const)(
+    "the %s card shows the summary and the badges",
     (cardType) => {
-      const { container } = render(<TicketCard result={resultWith(cardType)} />);
+      const { container } = render(<TicketCard result={resultWith(cardType)} responsible="secretary" />);
 
-      expect(container).toHaveTextContent("Thank you for your message.");
       expect(container).toHaveTextContent("Noise from flat 4.");
       expect(container).toHaveTextContent("Medium priority");
       expect(container).toHaveTextContent("Negative");
@@ -50,16 +46,10 @@ describe("card map", () => {
     },
   );
 
-  it.each(["banner", "", "constructor", "__proto__"])(
-    "shows the fallback card for the unknown card type %j",
-    (cardType) => {
-      const { container } = render(<TicketCard result={resultWith(cardType)} />);
+  it("says so when the ticket is not sorted", () => {
+    const { container } = render(<TicketCard result={null} responsible={null} />);
 
-      expect(container.querySelector('[data-card-type="fallback"]')).toBeInTheDocument();
-      expect(screen.getByRole("heading", { name: "Ticket" })).toBeInTheDocument();
-      // The fallback still shows all the information.
-      expect(container).toHaveTextContent("Thank you for your message.");
-      expect(container).toHaveTextContent("Noise from flat 4.");
-    },
-  );
+    expect(screen.getByRole("heading", { name: "Not sorted" })).toBeInTheDocument();
+    expect(container).toHaveTextContent("Nobody responsible yet");
+  });
 });

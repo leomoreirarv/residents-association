@@ -1,5 +1,5 @@
 import TicketCardShell, { type CardProps } from "./TicketCardShell";
 
-export default function UrgentCard({ result }: CardProps) {
-  return <TicketCardShell result={result} type="urgent" title="Urgent" />;
+export default function UrgentCard(props: CardProps) {
+  return <TicketCardShell {...props} type="urgent" title="Urgent" />;
 }

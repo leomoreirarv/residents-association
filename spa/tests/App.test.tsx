@@ -1,118 +1,144 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../src/App";
-import type { TicketResult, User } from "../src/types";
-import { fakeClient, savedTicket } from "./fakes";
+import type { ApiClient } from "../src/api/ticketClient";
+import type { User } from "../src/types";
+import { fakeClient, handlerTicket, senderDetail, senderTicket, typeAddress } from "./fakes";
 
 const resident: User = { email: "ben@example.com", role: "resident", isAdmin: false };
+const treasurer: User = { ...resident, role: "treasurer" };
+const admin: User = { ...resident, isAdmin: true };
 
-const result: TicketResult = {
-  priority: "low",
-  summary: "The garden bench is broken.",
-  responsible: "secretary",
-  sentiment: "high",
-  cardType: "general",
-  reply: "That is great to hear!",
-};
-
-async function writeAndSend(text: string) {
-  const user = userEvent.setup();
-  await user.type(screen.getByRole("textbox", { name: "Your message" }), text);
-  await user.click(screen.getByRole("button", { name: "Send" }));
+function setup(user: User, overrides: Partial<ApiClient> = {}) {
+  const client = fakeClient({
+    list: vi.fn().mockResolvedValue([senderTicket({ id: 12 })]),
+    open: vi.fn().mockResolvedValue(senderDetail({ ticket: senderTicket({ id: 12 }) })),
+    ...overrides,
+  });
+  const props = { client, onSessionEnded: vi.fn(), onUserChanged: vi.fn() };
+  render(<App {...props} user={user} />);
+  return { client, user: userEvent.setup() };
 }
 
-describe("App", () => {
-  it("shows an empty state before the first message", () => {
-    const client = fakeClient({ classify: vi.fn() });
+const link = (name: string) => screen.getByRole("link", { name });
+const title = (name: string | RegExp) => screen.findByRole("heading", { level: 1, name });
 
-    render(<App client={client} user={resident} onSessionEnded={vi.fn()} onUserChanged={vi.fn()} />);
+beforeEach(() => typeAddress("/"));
 
-    expect(screen.getByText(/Write a message/)).toBeInTheDocument();
-  });
-
-  it("sends the message and shows the response underneath the form", async () => {
-    const client = fakeClient({ classify: vi.fn().mockResolvedValue(result) });
-    const { container } = render(<App client={client} user={resident} onSessionEnded={vi.fn()} onUserChanged={vi.fn()} />);
-
-    await writeAndSend("The bench is broken");
-
-    expect(client.classify).toHaveBeenCalledWith("The bench is broken");
-    const reply = await screen.findByText("That is great to hear!");
-    const textarea = container.querySelector("textarea")!;
-    // The reply comes after the textarea in the page.
-    expect(
-      textarea.compareDocumentPosition(reply) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    expect(screen.queryByText(/Write a message/)).not.toBeInTheDocument();
-  });
-
-  it("shows the card for the card type the API returned", async () => {
-    const client = fakeClient({
-      classify: vi.fn().mockResolvedValue({ ...result, cardType: "urgent" }),
-    });
-    render(<App client={client} user={resident} onSessionEnded={vi.fn()} onUserChanged={vi.fn()} />);
-
-    await writeAndSend("Water everywhere");
-
-    expect(await screen.findByRole("heading", { name: "Urgent" })).toBeInTheDocument();
-  });
-
-  it("shows an error when the API fails", async () => {
-    const client = fakeClient({ classify: vi.fn().mockRejectedValue(new Error("boom")) });
-    render(<App client={client} user={resident} onSessionEnded={vi.fn()} onUserChanged={vi.fn()} />);
-
-    await writeAndSend("Hello");
-
-    expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong");
-  });
-
-  it("shows a resident their own tickets and keeps the conversation", async () => {
-    const client = fakeClient({
-      classify: vi.fn().mockResolvedValue(result),
-      list: vi.fn().mockResolvedValue([savedTicket()]),
-    });
-    const user = userEvent.setup();
-    render(<App client={client} user={resident} onSessionEnded={vi.fn()} onUserChanged={vi.fn()} />);
-    await writeAndSend("The bench is broken");
-
-    await user.click(screen.getByRole("button", { name: "My tickets" }));
-    expect(await screen.findByText("Water leak.")).toBeVisible();
-    expect(screen.getByText("That is great to hear!")).not.toBeVisible();
-
-    await user.click(screen.getByRole("button", { name: "New ticket" }));
-    expect(screen.getByText("That is great to hear!")).toBeVisible();
-  });
-
+describe("addresses", () => {
   it.each([
-    ["chair_person", false, "Tickets"],
-    ["treasurer", false, "Tickets"],
-    ["secretary", false, "Tickets"],
-    ["secretary", true, "All tickets"],
-    ["resident", true, "All tickets"],
-  ] as const)(
-    "opens on the tickets for the role %s, admin: %s",
-    async (role, isAdmin, label) => {
-      const client = fakeClient({ list: vi.fn().mockResolvedValue([savedTicket()]) });
+    ["/", resident, "What do you want to tell the committee?"],
+    ["/tickets", resident, "My tickets"],
+    ["/tickets", treasurer, "Tickets"],
+    ["/tickets", admin, "All tickets"],
+    ["/tickets/12", resident, "Ticket #12"],
+    ["/people", admin, "Members"],
+    ["/people", treasurer, "Page not found"],
+    ["/people", resident, "Page not found"],
+    ["/tickets/abc", resident, "Page not found"],
+    ["/tickets/0", resident, "Page not found"],
+    ["/else", resident, "Page not found"],
+  ])("a typed %s opens its page (%o)", async (path, user, heading) => {
+    typeAddress(path);
+    setup(user);
 
-      render(<App client={client} user={{ ...resident, role, isAdmin }} onSessionEnded={vi.fn()} onUserChanged={vi.fn()} />);
+    expect(await title(heading)).toBeVisible();
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    expect(window.location.pathname).toBe(path);
+  });
 
-      expect(await screen.findByText("Water leak.")).toBeVisible();
-      expect(screen.getByRole("button", { name: label })).toHaveAttribute(
-        "aria-current",
-        "page",
-      );
-    },
-  );
+  it("follows links, and Back returns", async () => {
+    const { user } = setup(resident);
 
-  it("shows the Members page only to an admin, whatever their role is", async () => {
-    const props = { client: fakeClient(), onSessionEnded: vi.fn(), onUserChanged: vi.fn() };
-    const { rerender } = render(<App {...props} user={{ ...resident, role: "chair_person" }} />);
-    expect(screen.queryByRole("button", { name: "Members" })).not.toBeInTheDocument();
+    await user.click(link("My tickets"));
+    await user.click(await screen.findByRole("link", { name: /Water everywhere/ }));
 
-    rerender(<App {...props} user={{ ...resident, isAdmin: true }} />);
-    await userEvent.click(screen.getByRole("button", { name: "Members" }));
+    expect(await title("Ticket #12")).toHaveFocus();
+    expect(window.location.pathname).toBe("/tickets/12");
+    expect(document.title).toBe("Ticket #12, Residents Association");
+    expect(link("My tickets")).toHaveAttribute("aria-current", "true");
 
-    expect(await screen.findByRole("heading", { name: "Add a member" })).toBeVisible();
+    act(() => window.history.back());
+    expect(await title("My tickets")).toHaveFocus();
+    expect(link("My tickets")).toHaveAttribute("aria-current", "page");
+  });
+
+  it("leaves a click with a key to the browser", async () => {
+    setup(resident);
+    const event = new MouseEvent("click", { bubbles: true, cancelable: true, ctrlKey: true });
+    // jsdom cannot open a tab, and says so when nothing stops the click.
+    window.addEventListener("click", (e) => e.preventDefault(), { once: true });
+
+    act(() => void link("My tickets").dispatchEvent(event));
+
+    expect(window.location.pathname).toBe("/");
+    expect(link("My tickets")).toHaveAttribute("href", "/tickets");
+  });
+
+  it.each([treasurer, admin])("the committee starts on its tickets (%o)", async (user) => {
+    const { client } = setup(user, { list: vi.fn().mockResolvedValue([handlerTicket()]) });
+
+    expect(await title(/ickets$/)).toBeVisible();
+    expect(window.location.pathname).toBe("/tickets");
+    expect(client.list).toHaveBeenCalledOnce();
+  });
+
+  it("the committee can still open the form", async () => {
+    const { user } = setup(treasurer);
+
+    await user.click(link("New ticket"));
+
+    expect(await title(/What do you want/)).toBeVisible();
+    expect(window.location.pathname).toBe("/");
+  });
+
+  it("shows the link to the members only to an admin", () => {
+    setup(treasurer);
+
+    expect(screen.queryByRole("link", { name: "Members" })).not.toBeInTheDocument();
+  });
+});
+
+describe("a new ticket", () => {
+  const box = () => screen.getByRole("textbox", { name: "What do you want to tell the committee?" });
+
+  it("goes from the form to the answer of the API to the ticket, and back to a new form", async () => {
+    const submit = vi.fn().mockResolvedValue({ id: 12, message: "Thank you, number 12." });
+    const { user } = setup(resident, { submit });
+
+    await user.type(box(), "Water{Enter}everywhere!");
+    expect(submit).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Send ticket" }));
+
+    expect(submit).toHaveBeenCalledWith("Water\neverywhere!");
+    expect(await title("Thank you, number 12.")).toHaveFocus();
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+
+    await user.click(link("New ticket"));
+    expect(box()).toHaveValue("");
+    expect(screen.queryByText("Thank you, number 12.")).not.toBeInTheDocument();
+  });
+
+  it("the answer has a link to the ticket", async () => {
+    const submit = vi.fn().mockResolvedValue({ id: 12, message: "Thank you." });
+    const { user } = setup(resident, { submit });
+    await user.type(box(), "Water");
+    await user.click(screen.getByRole("button", { name: "Send ticket" }));
+
+    await user.click(await screen.findByRole("link", { name: "Follow ticket #12" }));
+
+    expect(await title("Ticket #12")).toBeVisible();
+  });
+
+  it("keeps an unfinished text while looking at the tickets", async () => {
+    const { user } = setup(resident);
+    await user.type(box(), "Not ready");
+
+    await user.click(link("My tickets"));
+    await waitFor(() => expect(screen.queryByRole("textbox")).not.toBeInTheDocument());
+    await user.click(link("New ticket"));
+
+    expect(box()).toHaveValue("Not ready");
   });
 });

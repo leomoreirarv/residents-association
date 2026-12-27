@@ -1,58 +1,45 @@
 .app {
   display: grid;
+  /* minmax: a long word cannot make the column wider than the screen. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 24px;
   width: min(720px, 100%);
   margin: 0 auto;
-  padding: 48px 20px 64px;
+  padding: 24px 20px 64px;
 }
 .app__header {
   display: grid;
   gap: 16px;
 }
-.app__title {
+.app__name {
   display: flex;
   align-items: center;
   gap: 12px;
   margin: 0;
   font-size: 1.6rem;
-  font-weight: 700;
+  font-weight: 600;
+  line-height: 1.2;
   letter-spacing: -0.02em;
 }
 .app__logo {
+  flex: none;
   width: 14px;
   height: 14px;
   border-radius: 5px;
   background: linear-gradient(135deg, var(--accent), var(--accent-2));
-  box-shadow: 0 0 18px var(--accent-ring);
 }
 .app__nav {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
-.app__nav [aria-current="page"] {
+.app__nav [aria-current] {
   background: var(--accent-soft);
-  border-color: var(--accent-line);
+  border-color: var(--accent);
 }
-.app__view {
-  display: grid;
-  gap: 24px;
-}
-/* "display: grid" would win over the hidden attribute. */
-.app__view[hidden] {
-  display: none;
-}
-.app__subtitle {
-  margin: 0;
-  color: var(--muted);
-  line-height: 1.5;
-}
-.app__exchanges {
-  display: grid;
-  gap: 22px;
-}
-.app__empty {
-  margin: 8px 0 0;
-  color: var(--muted);
-  text-align: center;
+/* High contrast mode removes the fill and picks its own line colours. */
+@media (forced-colors: active) {
+  .app__nav [aria-current] {
+    border: 3px solid Highlight;
+  }
 }

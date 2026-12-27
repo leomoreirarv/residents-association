@@ -1,17 +1,6 @@
-.panel {
-  display: grid;
-  gap: 14px;
-  padding: 16px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 16px;
-}
-.members__hint {
-  margin: 0;
-  color: var(--muted);
-}
 .members__field {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
 }
 .members__email {

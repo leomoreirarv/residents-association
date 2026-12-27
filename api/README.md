@@ -1,15 +1,16 @@
-# RA Ticket Classifier
+# Residents Association API
 
-`POST /ticket` takes a free text ticket. It returns a priority, a summary (300 characters or less), a responsible person, the sentiment of the resident and a short generic reply (500 characters or less).
+Residents send tickets and follow them. The committee answers them. For each new ticket, a model writes a priority, a summary (300 characters or less), the tone and a card type for the committee, and picks the responsible role.
 
-Sentiment: `low` is negative, `normal` is neutral, `high` is positive.
+Tone (`sentiment`): `low` is negative, `normal` is neutral, `high` is positive.
 
 ## Layers
 
 ```
 app/
   domain/         Pure rules: enums, TicketClassification, access.py, errors. No imports from other layers.
-  application/    Use case (ClassifyTicket) and the port (TicketClassifier). Knows only the domain.
+  application/    Use cases and ports. Knows only the domain.
+                  ClassifyTicket asks the model, SortTickets does it after the answer.
                   TokenBudget stops model calls when the daily tokens are used up.
                   Members holds the rules of the admin area.
                   Tickets saves them, and asks domain/access.py who can see and do what.
@@ -25,7 +26,7 @@ app/
 
 Dependencies point inward: `adapters -> application -> domain`.
 To replace the model provider, write a new class with `classify(text)` and change `main.py`.
-To replace FastAPI, write a new adapter that calls `ClassifyTicket.execute`.
+To replace FastAPI, write a new adapter that calls `Tickets` and `SortTickets`.
 
 ## Run
 
@@ -41,19 +42,18 @@ The SPA in `../spa` expects the API on port 8001. Use another port if you prefer
 
 Then log in on the page. `/ticket` only works with a login, so there is no plain `curl` example.
 
-`POST /ticket` also saves the ticket. Response:
+`POST /ticket` with `{"text": "..."}` saves the ticket and answers at once:
 
 ```json
 {
-  "ticket_priority": "high",
-  "ticket_summary": "...",
-  "ticket_responsible": "chair_person",
-  "ticket_sentiment": "low",
-  "ticket_reply": "I am sorry to hear about this experience. ..."
+  "id": 12,
+  "message": "Thank you. We received your ticket #12 and the committee will review it."
 }
 ```
 
-Errors: `401` without a valid login, `422` for an empty, invalid or too long text (2000 characters), `429` when the daily token limit is reached, `502` if the model call fails.
+Errors: `401` without a valid login, `422` for an empty, invalid or too long text (2000 characters), `429` with `"code": "daily_limit"` after 20 tickets from one person in a day (`DAILY_TICKET_LIMIT_PER_USER`).
+
+After the answer, the model sorts the ticket. If that fails, or the daily tokens are used up, the ticket stays "Not sorted" until an admin picks the role. If the API stops during the work, the next start tries again, three times at most. See `app/application/sort_tickets.py`.
 
 ## Tickets, statuses and replies
 
@@ -69,7 +69,10 @@ Statuses: `new` (set by the app), `under_review`, `acting`, `postponed`, `reject
 
 After `PUT /tickets/{id}/responsible`, the answer is the ticket, or `204` without a body when you cannot see it any more.
 
-Each ticket says what you may do with it: `can_change_status` and `can_forward`. `history` lists the status changes and the forwards, with who made them. The sender gets only the status changes, with `author: null`. `as_admin: true` means that the person signs as "Admin", not with their role.
+There are two kinds of answers about a ticket. `view` says which one it is:
+
+- `handler`, for the role it was sent to and the admins: everything. `can_change_status` and `can_forward` say what you may do. `responsible` and `classification` are `null` when the ticket is not sorted. `as_admin: true` means that the person signs as "Admin", not with their role.
+- `sender`, for the person who sent it: number, status, text and times. Messages and status changes are `by` `"you"` or `"committee"`. There is nothing from the model, no role, no address, and not that the ticket was sent to another role.
 
 Errors: `404` when the ticket does not exist or you may not see it, `403` when you may see it but not do this, `422` for a blank or too long reply (2000 characters), an unknown status or an unknown role.
 

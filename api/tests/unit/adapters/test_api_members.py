@@ -38,7 +38,11 @@ def accounts(tmp_path):
 def log_in(accounts):
     sessions = Sessions(accounts, FakeGoogle(), secret="s" * 32)
     app = create_app(
-        tickets=None, members=Members(accounts), sessions=sessions, google_client_id="x"
+        tickets=None,
+        sorting=None,
+        members=Members(accounts),
+        sessions=sessions,
+        google_client_id="x",
     )
 
     def browser(name: str) -> TestClient:
