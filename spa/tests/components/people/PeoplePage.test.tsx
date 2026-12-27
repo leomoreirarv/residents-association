@@ -36,7 +36,7 @@ function setup(overrides: Partial<MembersClient> = {}, people = everybody) {
 }
 
 const answer = (...people: User[]) => vi.fn().mockResolvedValue(people);
-const refuse = (kind: "conflict" | "not_found" | "logged_out" | "network") =>
+const refuse = (kind: "invalid" | "conflict" | "not_found" | "logged_out" | "network") =>
   vi.fn().mockRejectedValue(new TicketApiError(kind, "x"));
 const table = (name: RegExp) => screen.getByRole("table", { name });
 const emails = (name: RegExp) =>
@@ -134,6 +134,20 @@ describe("adding a person", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
+  it("says so at the field when the API refuses the address", async () => {
+    const { user } = setup({ addMember: refuse("invalid") });
+
+    await user.type(await address(), "dora@example.com");
+    await user.selectOptions(screen.getByLabelText("Role"), "Secretary");
+    expect(await address()).toBeValid();
+    await user.click(button("Add person"));
+
+    const text = "This is not a valid email address. Check it and try again.";
+    expect(await screen.findByRole("alert")).toHaveTextContent(text);
+    expect(await address()).toBeInvalid();
+    expect(await address()).toHaveAccessibleDescription(text);
+  });
+
   it("keeps the address when the session ended", async () => {
     const { user, onSessionEnded } = setup({ addMember: refuse("logged_out") });
 
@@ -199,6 +213,8 @@ describe("changing a role", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Cannot reach the server");
     expect(await roleOf(ben)).toHaveValue("treasurer");
     expect(button("Save role")).toHaveFocus();
+    await user.selectOptions(await roleOf(ben), "Secretary");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("says so when another admin has removed the person", async () => {
@@ -248,6 +264,19 @@ describe("removing a person", () => {
 
     expect(button("Remove ben@example.com")).toHaveFocus();
     expect(client.removeMember).not.toHaveBeenCalled();
+  });
+
+  it("shows a failed remove next to its button, until Cancel", async () => {
+    const { user } = setup({ removeMember: refuse("network") });
+
+    await ask(user, ben);
+    await user.click(button("Yes, remove"));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Cannot reach the server");
+    expect(alert.closest("td")).toContainElement(button("Yes, remove"));
+    await user.click(button("Cancel"));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it.each([

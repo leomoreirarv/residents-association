@@ -157,13 +157,22 @@ def test_nobody_becomes_an_admin_here(log_in):
 
 
 @pytest.mark.parametrize(
-    "email", ["", "ben", "ben@example", "b en@example.com", "a" * 250 + "@b.co"]
+    "email",
+    ["", "ben", "ben@example", "b en@example.com", "ben\u200b@example.com", "a" * 250 + "@b.co"],
 )
 def test_typing_mistakes_are_refused(log_in, email):
     ana = log_in("ana")
 
     assert add(ana, email, "secretary").status_code == 422
     assert set_role(ana, email, "secretary").status_code == 422
+
+
+def test_an_old_address_with_an_invisible_character_can_be_removed(log_in, accounts):
+    # Older versions accepted it.
+    accounts.save(User("dora\u200b@example.com", Role.RESIDENT))
+
+    assert remove(log_in("ana"), "dora\u200b@example.com").status_code == 200
+    assert role_of(accounts, "dora\u200b@example.com") is None
 
 
 @pytest.mark.parametrize("role", ["committee", "admin", "", None])

@@ -7,6 +7,14 @@
 .people__message:has(.note:empty) {
   position: absolute;
 }
+/* Keeps the message from covering the control that has the focus. */
+.people__add :is(input, select, button),
+.people__table :is(select, button) {
+  scroll-margin-block: 84px;
+}
+.people__group:last-child {
+  padding-bottom: 64px;
+}
 .people__add,
 .people__actions {
   display: flex;

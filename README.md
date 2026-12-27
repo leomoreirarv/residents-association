@@ -102,7 +102,7 @@ fly ssh console --app ra-tickets-api -C "ra accounts add ana@example.com --role 
 fly ssh console --app ra-tickets-api -C "ra accounts admin ana@example.com"
 ```
 
-The admin adds everybody else on the People page. The committee roles are `chair_person`, `treasurer` and `secretary`. Leave out `--role` for a resident. `ra accounts list` and `ra accounts remove EMAIL` work the same way.
+The admin adds everybody else on the People page. The committee roles are `chair_person`, `treasurer` and `secretary`. Without `--role`, a new address is a resident, and an address that is already on the list keeps its role. `ra accounts list` and `ra accounts remove EMAIL` work the same way.
 
 **2. The SPA**
 

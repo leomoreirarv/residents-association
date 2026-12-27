@@ -1,5 +1,6 @@
 import { TicketApiError, type ErrorKind } from "../api/ticketClient";
 
+export const INVALID_ADDRESS = "This is not a valid email address. Check it and try again.";
 const GENERIC = "Something went wrong. Please try again.";
 
 /** For the saved tickets and the people. */
@@ -32,6 +33,12 @@ const SEND_MESSAGES: Partial<Record<ErrorKind, string>> = {
 export function sendErrorMessage(error: unknown): string {
   const kind = error instanceof TicketApiError ? error.kind : "unknown";
   return SEND_MESSAGES[kind] ?? MESSAGES[kind];
+}
+
+/** For adding a person. Only the address can be wrong there. */
+export function addPersonErrorMessage(error: unknown): string {
+  const invalid = error instanceof TicketApiError && error.kind === "invalid";
+  return invalid ? INVALID_ADDRESS : ticketErrorMessage(error);
 }
 
 export function isNotFound(error: unknown): boolean {

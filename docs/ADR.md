@@ -295,7 +295,7 @@ Still open: [how long to keep tickets](#not-decided-yet).
 ## ADR-015: An admin permission and a Members page
 
 - **Date:** 2026-12-26
-- **Status:** Accepted. Merged in #10 and deployed on 2026-12-26. "No access to tickets" is superseded by ADR-016.
+- **Status:** Accepted. Merged in #10 and deployed on 2026-12-26. "No access to tickets" is superseded by ADR-016. The page is now called People.
 
 **Context:** Until now, only somebody with access to the server could approve people. Adding a committee member must be possible in the app, but not for everybody on the committee.
 

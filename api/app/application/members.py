@@ -32,7 +32,8 @@ class Members:
     def remove(self, email: str, user: User) -> None:
         """An address that is not on the list is fine: the result is the same."""
         self._check(user)
-        cleaned = clean_email(email)
+        # Not clean_email: it must be possible to remove an address that it refuses today.
+        cleaned = email.strip().lower()
         if any(member.is_admin for member in self._store.all() if member.email == cleaned):
             raise NotAllowed("An admin can only be removed on the command line.")
         self._store.remove(cleaned)

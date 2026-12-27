@@ -26,6 +26,8 @@ class User:
 def clean_email(value: str) -> str:
     """Only catches typing mistakes. Google checks that the address is real."""
     email = value.strip().lower()
-    if len(email) > EMAIL_MAX_LENGTH or not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+    looks_right = re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email)
+    # Text from a chat can bring invisible characters along. Such an address can never log in.
+    if len(email) > EMAIL_MAX_LENGTH or not looks_right or not email.isprintable():
         raise InvalidEmail("This is not an email address.")
     return email

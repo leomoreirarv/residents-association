@@ -66,7 +66,6 @@ function Row({ person, onSave, onRemove }: Actions & { person: User }) {
   const saving = useAction();
   const removing = useAction();
   const questionId = useId();
-  const error = saving.error ?? removing.error;
 
   async function save(event: FormEvent): Promise<void> {
     event.preventDefault();
@@ -90,7 +89,10 @@ function Row({ person, onSave, onRemove }: Actions & { person: User }) {
             className="select"
             aria-label={`Role of ${email}`}
             value={role}
-            onChange={(event) => setChosen(event.target.value as Role)}
+            onChange={(event) => {
+              setChosen(event.target.value as Role);
+              saving.clear();
+            }}
           >
             <RoleOptions />
           </select>
@@ -100,9 +102,9 @@ function Row({ person, onSave, onRemove }: Actions & { person: User }) {
             </SubmitButton>
           )}
         </form>
-        {error && (
+        {saving.error && (
           <p className="error" role="alert">
-            {error}
+            {saving.error}
           </p>
         )}
       </td>
@@ -131,7 +133,10 @@ function Row({ person, onSave, onRemove }: Actions & { person: User }) {
                 className="button"
                 autoFocus
                 aria-describedby={questionId}
-                onClick={() => setAsking(false)}
+                onClick={() => {
+                  setAsking(false);
+                  removing.clear();
+                }}
               >
                 Cancel
               </button>
@@ -139,6 +144,11 @@ function Row({ person, onSave, onRemove }: Actions & { person: User }) {
                 Yes, remove
               </SubmitButton>
             </div>
+            {removing.error && (
+              <p className="error" role="alert">
+                {removing.error}
+              </p>
+            )}
           </form>
         )}
       </td>

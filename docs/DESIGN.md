@@ -90,7 +90,7 @@ Only in the committee theme. Residents see none of these.
 | Question | `#2e3aa3` on `#e6e9fb` | Card title |
 | General | `#155041` on `#e3f1ec` | Card title |
 | Not sorted | `--text` on `--surface-2` | Card title |
-| Warning, such as a role that nobody has | `#6b4200` on `#fdeccd` (`--warning`, `--warning-soft`) | People |
+| Warning, such as a role that nobody has | `#6b4200` on `#fdeccd` (`--warning`, `--warning-soft`), 1px line in `--warning` | People |
 | High priority | Square `#c62f26`, semi-bold text `#a3211a` | Table |
 | Medium priority | Square `#b87400`, normal text | Table |
 | Low priority | Square `#7a8496`, normal text | Table |
@@ -187,6 +187,8 @@ Reuse these. The files are in [`spa/src/components`](../spa/src/components).
 | `StatusBadge` | The status of a ticket | See below |
 | `StatusLine` | "Loading tickets", "Reply sent." | Always on the page, only its text changes |
 | Ticket row | One ticket of a resident in a list | One big link: status first, then the text, then a muted line |
+| Table | Many rows of the same kind, only for the committee | Classes `table-box` and `table`, from `table.css`. It becomes blocks below 1080px by itself, but needs the `role` attributes, see "Ticket table". |
+| Warning | Something is wrong and nobody has to act this second | Class `warning`, full width, in the place where it can be fixed. Not for an error. |
 | `TicketCardShell` | Every ticket, only for the committee | See below |
 | `Timeline` | What happened to a ticket, for the resident | See below |
 | Google button | Login only | Google draws it. We only choose its dark theme and size. It is `40px` high, a little less than our own buttons. |
@@ -224,6 +226,7 @@ The words are **New, Under review, Acting, Postponed, Rejected, Closed**. A stat
 
 - Nothing is saved when a select changes. A button saves it, so a wrong key changes nothing. Filters are the exception: they save nothing, so they work at once.
 - A button that cannot be used yet fades. It uses `aria-disabled="true"` and ignores the click, not `disabled`. Otherwise the keyboard focus is lost when a button switches off after it was pressed.
+- Something that cannot be undone, or that loses text, asks once more **in the same place**, not in a pop-up. The safe button is first and has the focus: "Cancel", then "Yes, remove".
 - In a text box, Enter starts a new line. Only the button sends.
 - A text box holds 2,000 characters. From 1,800 on, a line below it says "1850 of 2000 characters".
 - When sending fails, the text stays in the box.
@@ -339,14 +342,16 @@ Columns: **No., Summary, Type, Priority, Status, Responsible (admin only), Resid
 
 Only an admin sees it. It uses the committee theme.
 
-- **At the top**, a form in one row: Google email address, role, "Add person". No role is chosen in advance. If the address is already on the list, the page says so and adds nothing: "This address is already on the list. Change the role below."
-- **A warning** shows when nobody has a role: "Nobody is Treasurer. Only an admin and the sender see the tickets for a role that nobody has."
+- **At the top**, a form in one row: Google email address, role, "Add person". No role is chosen in advance. If the address is already on the list, the page says so while somebody types, and "Add person" is off: "This address is already on the list. Change the role below."
+- **A warning** shows above the tables when nobody has a role: "Nobody is Treasurer. Only an admin and the sender see the tickets for a role that nobody has."
 - **Below**, two tables with a title and the number of people: "Committee (3)" and "Residents (98)". Columns: Email address, Role, and the actions. The heading of the last column is hidden, but a screen reader reads it.
-- Everybody is on the page at once, by address. There is no search and there are no pages, because the search of the browser then finds every address.
+- Everybody is on the page at once. The committee is in the order Chairperson, Treasurer, Secretary, and the rest is by address. There is no search and there are no pages: the association is small, and the search of the browser finds every address.
+- A long address breaks over several lines. It is never cut off, because the admin must see who it is.
 - **Role** is a select, called "Role of rita@example.com" for a screen reader. "Save role" shows only when the choice is different from the saved one.
-- **Remove** asks once more in the same place, not in a pop-up: "Remove this person? They are logged out at once. Their tickets stay." "Cancel" has the focus, and leads back to "Remove".
+- **Remove** asks once more in the same place, not in a pop-up: "Remove this person? They are logged out at once. Their tickets stay." "Cancel" leads back to "Remove".
 - An admin has the "Admin" label (`--accent-soft` fill, `--accent-line` line) and no "Remove".
-- **After a change**, a green message says what happened, such as "aisha@example.com is now Treasurer." It stays at the top of the screen, also far down in the list. The focus goes with the person to the other table. After "Yes, remove" it goes to the next person.
+- **After a change**, a green message says what happened, such as "aisha@example.com is now Treasurer." It also says when a role is now empty: "Nobody is Treasurer." It stays at the top of the screen, also far down in the list, until the next change. It must never cover the control that has the focus, so controls on this page have a `scroll-margin`.
+- **The focus** goes with the person to the other table. After "Yes, remove" it goes to the next person in the same table, or to the one before if there is none.
 - Below 1080px the rows become blocks, like in the ticket table.
 
 ## States
@@ -358,7 +363,7 @@ Every screen that loads or sends something needs all of these.
 | Empty | One muted sentence that says what to do next. "You have no tickets yet. Write one under New ticket." |
 | Nothing found | "No tickets match these filters. Clear the filters or choose another status." When the whole list is empty: "There are no tickets here yet." |
 | Loading | One muted sentence in the place of the content: "Loading tickets". No moving dots. |
-| Sending, saving | The button says "Sending" or "Saving" and cannot be pressed again |
+| Sending, saving | The button says what it does, "Sending", "Saving", "Adding" or "Removing", and cannot be pressed again |
 | It worked | A line next to the button says "Reply sent." or "Changes saved.". It is muted for a resident and green for the committee. On the People page it is at the top of the screen. When the page changes, the green message is above the title of the new page. |
 | Error | `--error` text next to the control that failed, or in the place of the content. No pop-ups. |
 | Limit reached | "You cannot send more tickets today. Please try again tomorrow." The text stays in the box. |
@@ -394,7 +399,15 @@ We follow WCAG 2.2, level AA.
 - **Decoration**, like the logo, the priority square and the sort arrow, has `aria-hidden="true"`.
 - **High contrast mode** in Windows removes fills and shadows. Mark a chosen item with a `border` too.
 - **Motion** is short and small, and it stops when the user asks for reduced motion.
-- **To check a screen:** use it with only the keyboard, zoom to 200% and 400%, and look at it at 320px.
+
+### Before a new screen is done
+
+1. Pick its theme, and add it to the table under "Themes".
+2. Give it one `PageTitle` and only components from the list above.
+3. Build every state under "States" that it can have.
+4. Use it with only the keyboard. After each action, the focus is on something that makes sense, and never lost.
+5. Look at it at 1440px, 1100px, 390px and 320px, with zoom at 200% and 400%, with very large text, and in high contrast mode.
+6. Try it with a very long email address, a very long text, an empty list and the server switched off.
 
 ## Known differences
 

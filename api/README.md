@@ -103,7 +103,7 @@ An account can also be an **admin**, separate from its role. An admin sees and h
 Adding never changes a role, and a new role never adds a person. So two admins who work at the same time cannot undo each other's work by accident.
 
 ```bash
-python -m app.accounts add ben@example.com    # a resident
+python -m app.accounts add ben@example.com    # a resident, or keeps the role of an existing account
 python -m app.accounts add ana@example.com --role chair_person   # also changes the role of an existing account
 python -m app.accounts admin ana@example.com                     # sees all tickets and the People page, --off takes it away
 python -m app.accounts list

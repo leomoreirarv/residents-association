@@ -35,6 +35,15 @@ def test_adding_again_changes_the_role_and_keeps_the_google_account(path):
     assert Accounts(path).by_google_id("g-ana") == User("ana@example.com", Role.SECRETARY)
 
 
+def test_adding_again_without_a_role_keeps_the_role(path, capsys):
+    command.main(["add", "ana@example.com", "--role", "secretary"])
+
+    command.main(["add", "ana@example.com"])
+
+    assert Accounts(path).all() == [User("ana@example.com", Role.SECRETARY)]
+    assert capsys.readouterr().out.endswith("ana@example.com can log in (secretary).\n")
+
+
 def test_removes_an_address(path):
     command.main(["add", "ana@example.com"])
 

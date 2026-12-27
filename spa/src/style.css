@@ -121,6 +121,7 @@ body {
 }
 .note--success {
   width: fit-content;
+  overflow-wrap: anywhere;
   padding: var(--ok-padding);
   background: var(--ok-bg);
   border: var(--ok-border);
