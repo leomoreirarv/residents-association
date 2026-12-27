@@ -24,6 +24,10 @@ class ClassificationFailed(DomainError):
         self.usage = usage or TokenUsage()
 
 
+class TooManyTickets(DomainError):
+    """One person sent too many tickets today."""
+
+
 class DailyLimitReached(DomainError):
     """The token budget for today is used up, for one user or for everybody."""
 

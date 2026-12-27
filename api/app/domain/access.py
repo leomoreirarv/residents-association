@@ -23,8 +23,10 @@ SENDER_ACTIONS = frozenset({Action.SEE, Action.REPLY})
 
 
 def handles(user: User, ticket: Ticket) -> bool:
-    # No ticket can be sent to "resident", so a resident never matches.
-    return user.is_admin or user.role.value == ticket.classification.responsible.value
+    if user.is_admin:
+        return True
+    # A ticket that is not sorted has no role yet, and none can be sent to "resident".
+    return ticket.responsible is not None and ticket.responsible.value == user.role.value
 
 
 def is_sender(user: User, ticket: Ticket) -> bool:

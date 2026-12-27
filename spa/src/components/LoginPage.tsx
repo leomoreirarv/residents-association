@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { LoginError, type AuthClient, type LoginErrorKind } from "../api/authClient";
 import type { RenderGoogleButton } from "../api/googleButton";
+import { APP_NAME } from "./PageTitle";
 import "./LoginPage.css";
 
 interface Props {
@@ -57,14 +58,23 @@ export default function LoginPage({ auth, renderButton, notice, onLogIn }: Props
     };
   }, [auth, renderButton]);
 
+  useEffect(() => {
+    const previous = document.title;
+    document.title = `Log in, ${APP_NAME}`;
+    return () => {
+      document.title = previous;
+    };
+  }, []);
+
   return (
     <main className="login">
-      <h1 className="login__title">RA Assistant</h1>
+      <p className="login__app">{APP_NAME}</p>
+      <h1 className="title">Log in</h1>
       <p className="login__notice">{notice ?? "Log in with the email address you gave the committee."}</p>
       {/* Google fills this in. The height keeps the page from jumping. */}
       <div ref={button} className="login__button" />
       {error && (
-        <p className="login__error" role="alert">
+        <p className="error" role="alert">
           {error}
         </p>
       )}

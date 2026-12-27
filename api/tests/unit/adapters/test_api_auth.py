@@ -9,13 +9,15 @@ from app.adapters.auth import sessions as sessions_module
 from app.adapters.auth.accounts import Accounts
 from app.adapters.auth.google import GoogleIdentity, GoogleUnavailable
 from app.adapters.auth.sessions import Sessions
+from app.adapters.tickets.sqlite_store import SqliteTicketStore
 from app.application.classify_ticket import ClassifyTicket
 from app.application.members import Members
+from app.application.sort_tickets import SortTickets
 from app.application.tickets import Tickets
 from app.application.token_budget import TokenBudget
 from app.domain.errors import ClassificationFailed
 from app.domain.user import Role, User
-from tests.unit.fakes import InMemoryTicketStore, InMemoryUsageStore
+from tests.unit.fakes import InMemoryUsageStore
 
 SECRET = "s" * 32
 
@@ -71,10 +73,12 @@ def accounts(tmp_path):
 
 
 @pytest.fixture
-def client(accounts, google, classifier, store):
+def client(accounts, google, classifier, store, tmp_path):
     budget = TokenBudget(store, 100_000, daily_limit_per_user=100_000)
+    tickets = SqliteTicketStore(str(tmp_path / "app.db"))
     app = create_app(
-        Tickets(ClassifyTicket(classifier, budget), InMemoryTicketStore()),
+        Tickets(tickets, daily_limit_per_user=100),
+        SortTickets(ClassifyTicket(classifier, budget), tickets),
         Members(accounts),
         Sessions(accounts, google, secret=SECRET),
         google_client_id="ours.apps.googleusercontent.com",

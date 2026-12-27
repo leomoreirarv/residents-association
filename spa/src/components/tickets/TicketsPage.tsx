@@ -3,21 +3,22 @@ import type { SavedTicketsClient } from "../../api/ticketClient";
 import { isLoggedOut, ticketErrorMessage } from "../../lib/ticketErrors";
 import type { SavedTicket } from "../../types";
 import LoadError from "../LoadError";
+import Loading from "../Loading";
+import PageTitle from "../PageTitle";
+import MyTicketList from "./MyTicketList";
 import TicketList from "./TicketList";
-import TicketView from "./TicketView";
 import "./tickets.css";
 
 interface Props {
+  title: string;
   client: SavedTicketsClient;
   committee: boolean;
   onSessionEnded: () => void;
 }
 
-/** The list of tickets, or one open ticket. */
-export default function TicketsPage({ client, committee, onSessionEnded }: Props) {
+export default function TicketsPage({ title, client, committee, onSessionEnded }: Props) {
   const [tickets, setTickets] = useState<SavedTicket[]>();
   const [error, setError] = useState<string>();
-  const [openId, setOpenId] = useState<number>();
 
   const load = useCallback(async () => {
     setError(undefined);
@@ -33,30 +34,12 @@ export default function TicketsPage({ client, committee, onSessionEnded }: Props
     void load();
   }, [load]);
 
-  if (openId !== undefined) {
-    return (
-      <TicketView
-        key={openId}
-        id={openId}
-        client={client}
-        onSessionEnded={onSessionEnded}
-        onBack={() => {
-          setOpenId(undefined);
-          void load();
-        }}
-      />
-    );
-  }
-
   return (
-    <div className="tickets">
+    <div className="page">
+      <PageTitle title={title} />
+      <Loading text={!tickets && !error && "Loading tickets"} />
       {error && <LoadError message={error} onRetry={load} />}
-      {!error && !tickets && (
-        <p className="tickets__note" role="status">
-          Loading tickets
-        </p>
-      )}
-      {tickets && <TicketList tickets={tickets} committee={committee} onOpen={setOpenId} />}
+      {tickets && (committee ? <TicketList tickets={tickets} /> : <MyTicketList tickets={tickets} />)}
     </div>
   );
 }

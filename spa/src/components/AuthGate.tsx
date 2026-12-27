@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type { AuthClient } from "../api/authClient";
 import type { RenderGoogleButton } from "../api/googleButton";
+import { replacePage } from "../lib/router";
 import type { User } from "../types";
 import LoginPage from "./LoginPage";
 import "./AuthGate.css";
@@ -66,6 +67,8 @@ export default function AuthGate({ auth, renderButton, children }: Props) {
     setLogOutFailed(false);
     try {
       await auth.logOut();
+      // The next person must not start on the last page of this one.
+      replacePage("/");
       setState({ status: "logged_out" });
     } catch {
       setLogOutFailed(true);
@@ -95,11 +98,15 @@ export default function AuthGate({ auth, renderButton, children }: Props) {
           onLogIn={logIn}
         />
       )}
-      {/* Hidden, not removed, so the conversation is still there after the same person logs in. */}
+      {/* Hidden, not removed, so an unfinished text is still there after the same person logs in. */}
       <div key={state.user.email} hidden={expired}>
         <div className="gate__bar">
-          {logOutFailed && <span role="alert">Log out failed. Please try again.</span>}
-          <span>{state.user.email}</span>
+          {logOutFailed && (
+            <span className="error" role="alert">
+              Log out failed. Please try again.
+            </span>
+          )}
+          <span className="gate__email">{state.user.email}</span>
           <button type="button" className="button gate__logout" onClick={logOut}>
             Log out
           </button>

@@ -2,12 +2,11 @@ from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
 
-from app.domain.errors import InvalidClassification
+from app.domain.errors import InvalidClassification, InvalidTicketText
 from app.domain.user import Role
 
 TICKET_MAX_LENGTH = 2000
 SUMMARY_MAX_LENGTH = 300
-REPLY_MAX_LENGTH = 500
 MESSAGE_MAX_LENGTH = 2000
 
 
@@ -51,25 +50,31 @@ class TicketStatus(StrEnum):
     CLOSED = "closed"
 
 
+def clean_ticket_text(value: str) -> str:
+    text = value.strip()
+    if not text:
+        raise InvalidTicketText("Ticket text must not be blank.")
+    if len(text) > TICKET_MAX_LENGTH:
+        raise InvalidTicketText(f"Ticket text must have at most {TICKET_MAX_LENGTH} characters.")
+    return text
+
+
 @dataclass(frozen=True)
 class TicketClassification:
+    """What the model says about a ticket. Only for the people who handle it."""
+
     priority: Priority
     summary: str
-    responsible: Responsible
     sentiment: Sentiment
     card_type: CardType
-    reply: str
 
     def __post_init__(self) -> None:
-        self._check_text("Summary", self.summary, SUMMARY_MAX_LENGTH)
-        self._check_text("Reply", self.reply, REPLY_MAX_LENGTH)
-
-    @staticmethod
-    def _check_text(name: str, value: str, max_length: int) -> None:
-        if not value.strip():
-            raise InvalidClassification(f"{name} must not be blank.")
-        if len(value) > max_length:
-            raise InvalidClassification(f"{name} must have at most {max_length} characters.")
+        if not self.summary.strip():
+            raise InvalidClassification("Summary must not be blank.")
+        if len(self.summary) > SUMMARY_MAX_LENGTH:
+            raise InvalidClassification(
+                f"Summary must have at most {SUMMARY_MAX_LENGTH} characters."
+            )
 
 
 @dataclass(frozen=True)
@@ -85,7 +90,7 @@ class Author:
 
 @dataclass(frozen=True)
 class Message:
-    """A reply that a person wrote. The reply of the model is in the classification."""
+    """A reply that a person wrote."""
 
     author: Author
     text: str
@@ -95,6 +100,10 @@ class Message:
 class ChangeKind(StrEnum):
     STATUS = "status"
     RESPONSIBLE = "responsible"
+
+
+# The old value in the history when an admin gives a role to a ticket that had none.
+NOT_SORTED = "not_sorted"
 
 
 @dataclass(frozen=True)
@@ -113,7 +122,10 @@ class Ticket:
     id: int
     created_by: str
     text: str
-    classification: TicketClassification
+    # None: nobody handles it yet, except an admin. The model or an admin picks the role.
+    responsible: Responsible | None
+    # None: the model has not sorted it, or could not.
+    classification: TicketClassification | None
     status: TicketStatus
     created_at: datetime
     # The last new status or reply. Not a forward, because the sender must not notice it.

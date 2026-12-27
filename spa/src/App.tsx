@@ -1,12 +1,14 @@
-import { useState } from "react";
+import { Fragment, useLayoutEffect, useState, type ReactNode } from "react";
 import type { ApiClient } from "./api/ticketClient";
 import type { Session } from "./components/AuthGate";
-import ChatComposer from "./components/ChatComposer";
-import ChatExchange from "./components/ChatExchange";
+import Link from "./components/Link";
 import MembersPage from "./components/members/MembersPage";
+import PageTitle, { APP_NAME } from "./components/PageTitle";
+import NewTicketPage from "./components/tickets/NewTicketPage";
+import TicketPage from "./components/tickets/TicketPage";
 import TicketsPage from "./components/tickets/TicketsPage";
-import { useChat } from "./hooks/useChat";
 import { handlesTickets } from "./lib/roles";
+import { replacePage, toRoute, useAddress } from "./lib/router";
 import "./App.css";
 
 interface Props extends Session {
@@ -14,73 +16,72 @@ interface Props extends Session {
   client: ApiClient;
 }
 
-type View = "write" | "tickets" | "members";
-
 export default function App({ client, user, onSessionEnded, onUserChanged }: Props) {
+  const { path, visit } = useAddress();
+  const [draft, setDraft] = useState("");
+  const shared = { client, onSessionEnded };
   const committee = handlesTickets(user);
-  const [view, setView] = useState<View>(committee ? "tickets" : "write");
-  const { exchanges, isSending, send } = useChat(client, onSessionEnded);
+  // The committee starts on its tickets. "New ticket" has a visit, so it still opens the form.
+  const startOnTickets = committee && path === "/" && !visit;
+  useLayoutEffect(() => {
+    if (startOnTickets) replacePage("/tickets");
+  }, [startOnTickets]);
 
   const ticketsLabel = user.isAdmin ? "All tickets" : committee ? "Tickets" : "My tickets";
-  const tabs: [View, string][] = [
-    ["write", "New ticket"],
-    ["tickets", ticketsLabel],
+  const tabs: [string, string][] = [
+    ["/", "New ticket"],
+    ["/tickets", ticketsLabel],
   ];
   if (committee) tabs.reverse();
-  if (user.isAdmin) tabs.push(["members", "Members"]);
+  if (user.isAdmin) tabs.push(["/people", "Members"]);
+
+  function page(): ReactNode {
+    const route = toRoute(path);
+    if (route.page === "new") {
+      return <NewTicketPage {...shared} text={draft} onTextChange={setDraft} />;
+    }
+    if (route.page === "tickets") {
+      return <TicketsPage {...shared} title={ticketsLabel} committee={committee} />;
+    }
+    if (route.page === "ticket") return <TicketPage {...shared} id={route.id} />;
+    if (route.page === "people" && user.isAdmin) {
+      return <MembersPage {...shared} ownEmail={user.email} onOwnRoleChanged={onUserChanged} />;
+    }
+    return <NotFoundPage />;
+  }
+
+  function current(tab: string): "page" | "true" | undefined {
+    if (path === tab) return "page";
+    // One ticket belongs to the tab, but it is not the page of the tab.
+    return tab === "/tickets" && path.startsWith("/tickets/") ? "true" : undefined;
+  }
 
   return (
     <main className="app">
       <header className="app__header">
-        <h1 className="app__title">
-          <span className="app__logo" aria-hidden="true"></span>RA Assistant
-        </h1>
+        <p className="app__name">
+          <span className="app__logo" aria-hidden="true"></span>
+          {APP_NAME}
+        </p>
         <nav className="app__nav" aria-label="Pages">
-          {tabs.map(([name, label]) => (
-            <button
-              key={name}
-              type="button"
-              className="button"
-              aria-current={view === name ? "page" : undefined}
-              onClick={() => setView(name)}
-            >
+          {tabs.map(([href, label]) => (
+            <Link key={href} href={href} className="button" aria-current={current(href)}>
               {label}
-            </button>
+            </Link>
           ))}
         </nav>
       </header>
-
-      {/* Hidden, not removed, so the text and the answers are still there after a look at the tickets. */}
-      <div className="app__view" hidden={view !== "write"}>
-        <p className="app__subtitle">
-          Tell the Residents Association what is on your mind. I will sort your message and write a
-          short reply. The committee can read your ticket and see your email address.
-        </p>
-
-        <ChatComposer disabled={isSending} onSend={send} />
-
-        <section className="app__exchanges" aria-live="polite" aria-label="Conversation">
-          {exchanges.length === 0 && (
-            <p className="app__empty">Write a message above and the answer will appear here.</p>
-          )}
-          {exchanges.map((exchange) => (
-            <ChatExchange key={exchange.id} exchange={exchange} />
-          ))}
-        </section>
-      </div>
-
-      {/* Mounted again on each visit, so the list is always fresh. */}
-      {view === "tickets" && (
-        <TicketsPage client={client} committee={committee} onSessionEnded={onSessionEnded} />
-      )}
-      {view === "members" && (
-        <MembersPage
-          client={client}
-          ownEmail={user.email}
-          onOwnRoleChanged={onUserChanged}
-          onSessionEnded={onSessionEnded}
-        />
-      )}
+      {/* The key opens every visit fresh: a list is up to date, and "New ticket" is a new form. */}
+      <Fragment key={`${visit} ${path}`}>{page()}</Fragment>
     </main>
+  );
+}
+
+function NotFoundPage() {
+  return (
+    <div className="page">
+      <PageTitle title="Page not found" />
+      <p>There is no page at this address. Choose one at the top.</p>
+    </div>
   );
 }

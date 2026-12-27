@@ -16,6 +16,7 @@ from app.adapters.tickets.sqlite_store import SqliteTicketStore
 from app.adapters.usage.sqlite_store import SqliteUsageStore
 from app.application.classify_ticket import ClassifyTicket
 from app.application.members import Members
+from app.application.sort_tickets import SortTickets
 from app.application.tickets import Tickets
 from app.application.token_budget import TokenBudget
 from app.config import Settings
@@ -45,8 +46,10 @@ def create() -> FastAPI:
         GoogleVerifier(settings.google_client_id),
         secret=settings.auth_secret.get_secret_value(),
     )
+    store = SqliteTicketStore(settings.database_path)
     return create_app(
-        Tickets(ClassifyTicket(classifier, budget), SqliteTicketStore(settings.database_path)),
+        Tickets(store, settings.daily_ticket_limit_per_user),
+        SortTickets(ClassifyTicket(classifier, budget), store),
         Members(accounts),
         sessions,
         google_client_id=settings.google_client_id,

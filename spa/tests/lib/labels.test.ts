@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   cardTypeLabel,
+  preview,
   priorityLabel,
   responsibleLabel,
   roleLabel,
   sentimentLabel,
   statusLabel,
+  timeLabel,
 } from "../../src/lib/labels";
 
 describe("labels", () => {
@@ -38,5 +40,17 @@ describe("labels", () => {
     expect(roleLabel("chair_person")).toBe("Chairperson");
     expect(roleLabel("resident")).toBe("Resident");
     expect(statusLabel("under_review")).toBe("Under review");
+  });
+
+  it("shows the hour this year, and the year for older dates", () => {
+    // Without a Z this is local time, so the test works in every time zone.
+    const now = new Date("2026-12-27T12:00:00");
+    expect(timeLabel("2026-12-26T09:05:00", now)).toBe("26 Dec, 09:05");
+    expect(timeLabel("2025-12-26T09:05:00", now)).toBe("26 Dec 2025");
+  });
+
+  it("cuts a long text after 140 characters, but never an emoji in half", () => {
+    expect(preview("a".repeat(140))).toBe("a".repeat(140));
+    expect(preview("🚰".repeat(141))).toBe(`${"🚰".repeat(140)}…`);
   });
 });

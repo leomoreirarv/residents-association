@@ -6,6 +6,8 @@ import { ROLES } from "../../lib/roles";
 import { isLoggedOut, ticketErrorMessage } from "../../lib/ticketErrors";
 import type { Role, User } from "../../types";
 import LoadError from "../LoadError";
+import Loading from "../Loading";
+import PageTitle from "../PageTitle";
 import "../tickets/tickets.css";
 import "./members.css";
 
@@ -59,29 +61,27 @@ export default function MembersPage({
     if (email === ownEmail) onOwnRoleChanged();
   }
 
-  if (loadError) return <LoadError message={loadError} onRetry={load} />;
-  if (!members) {
-    return (
-      <p className="tickets__note" role="status">
-        Loading members
-      </p>
-    );
-  }
-
   return (
-    <div className="tickets">
-      <AddForm members={members} onAdd={save} />
-      <ul className="tickets__list" aria-label="Members">
-        {members.map((member) => (
-          <MemberRow
-            // The role is in the key, so the select starts again from the saved value.
-            key={`${member.email} ${member.role}`}
-            member={member}
-            onSave={(role) => save(member.email, role)}
-            onRemove={() => run(client.removeMember(member.email))}
-          />
-        ))}
-      </ul>
+    <div className="page">
+      <PageTitle title="Members" />
+      <Loading text={!members && !loadError && "Loading members"} />
+      {loadError && <LoadError message={loadError} onRetry={load} />}
+      {members && (
+        <>
+          <AddForm members={members} onAdd={save} />
+          <ul className="tickets__list" aria-label="Members">
+            {members.map((member) => (
+              <MemberRow
+                // The role is in the key, so the select starts again from the saved value.
+                key={`${member.email} ${member.role}`}
+                member={member}
+                onSave={(role) => save(member.email, role)}
+                onRemove={() => run(client.removeMember(member.email))}
+              />
+            ))}
+          </ul>
+        </>
+      )}
     </div>
   );
 }
@@ -117,8 +117,8 @@ function AddForm({ members, onAdd }: AddFormProps) {
 
   return (
     <form className="panel" onSubmit={submit}>
-      <h2 className="ticket__title">Add a member</h2>
-      <p className="members__hint">They log in with this Google address.</p>
+      <h2 className="title">Add a member</h2>
+      <p className="hint">They log in with this Google address.</p>
       <label className="members__field">
         Email address
         <input
@@ -147,7 +147,7 @@ function AddForm({ members, onAdd }: AddFormProps) {
         </select>
       </label>
       {(known || error) && (
-        <p className="tickets__error" role="alert">
+        <p className="error" role="alert">
           {known ? "This address is already on the list. Change the role below." : error}
         </p>
       )}
@@ -183,7 +183,7 @@ function MemberRow({ member, onSave, onRemove }: MemberRowProps) {
         {member.isAdmin && <span className="status">Admin</span>}
       </span>
       {confirming ? (
-        <div className="ticket__status">
+        <div className="ticket__choice">
           <span>Remove this person? They are logged out at once. Their tickets stay.</span>
           <button
             type="button"
@@ -203,7 +203,7 @@ function MemberRow({ member, onSave, onRemove }: MemberRowProps) {
           </button>
         </div>
       ) : (
-        <form className="ticket__status" onSubmit={submit}>
+        <form className="ticket__choice" onSubmit={submit}>
           <select
             className="select"
             aria-label={`Role of ${member.email}`}
@@ -231,7 +231,7 @@ function MemberRow({ member, onSave, onRemove }: MemberRowProps) {
         </form>
       )}
       {error && (
-        <p className="tickets__error" role="alert">
+        <p className="error" role="alert">
           {error}
         </p>
       )}

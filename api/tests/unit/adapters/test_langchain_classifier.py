@@ -28,7 +28,6 @@ def llm_output(**overrides) -> LLMTicketOutput:
         "responsible": Responsible.SECRETARY,
         "sentiment": Sentiment.NORMAL,
         "card_type": CardType.GENERAL,
-        "reply": "Thank you for your message.",
     }
     values.update(overrides)
     return LLMTicketOutput(**values)
@@ -53,19 +52,17 @@ def test_maps_llm_output_to_domain_classification():
             responsible=Responsible.CHAIR_PERSON,
             sentiment=Sentiment.LOW,
             card_type=CardType.URGENT,
-            reply="I am sorry to hear about this experience.",
         )
     )
 
-    result = LangChainTicketClassifier(chain).classify("The lift is broken").classification
+    answer = LangChainTicketClassifier(chain).classify("The lift is broken")
 
-    assert result == TicketClassification(
+    assert answer.responsible is Responsible.CHAIR_PERSON
+    assert answer.classification == TicketClassification(
         priority=Priority.HIGH,
         summary="Lift is out of order.",
-        responsible=Responsible.CHAIR_PERSON,
         sentiment=Sentiment.LOW,
         card_type=CardType.URGENT,
-        reply="I am sorry to hear about this experience.",
     )
 
 
@@ -90,13 +87,6 @@ def test_chain_errors_become_classification_failed():
 
 def test_summary_over_the_limit_becomes_classification_failed():
     chain = chain_returning(llm_output(summary="a" * 301))
-
-    with pytest.raises(ClassificationFailed):
-        LangChainTicketClassifier(chain).classify("Long ticket")
-
-
-def test_reply_over_the_limit_becomes_classification_failed():
-    chain = chain_returning(llm_output(reply="a" * 501))
 
     with pytest.raises(ClassificationFailed):
         LangChainTicketClassifier(chain).classify("Long ticket")
@@ -138,14 +128,13 @@ def test_chain_builds_a_prompt_with_the_ticket_and_asks_for_structured_output():
     joined = " ".join(str(m.content) for m in llm.messages)
     assert "Noise from flat 4 at night" in joined
     assert "300" in joined
-    assert "500" in joined
     for word in ("chair_person", "treasurer", "secretary", "high", "medium", "low", "normal"):
         assert word in joined
     for word in ("card_type", "urgent", "question", "complaint", "general"):
         assert word in joined
 
 
-def test_prompt_explains_sentiment_and_asks_for_a_generic_reply():
+def test_prompt_explains_sentiment_and_asks_for_no_reply():
     llm = FakeChatModel(llm_output())
 
     build_ticket_chain(llm).invoke({"ticket_text": "Any text"})
@@ -153,8 +142,8 @@ def test_prompt_explains_sentiment_and_asks_for_a_generic_reply():
     system = str(llm.messages[0].content).lower()
     assert "sentiment" in system
     assert "negative" in system and "positive" in system
-    assert "reply" in system
-    assert "do not promise" in system
+    assert "reply" not in system
+    assert "reply" not in LLMTicketOutput.model_fields
 
 
 def test_failure_logs_the_original_error_with_traceback(caplog):
@@ -183,13 +172,13 @@ def test_invalid_model_output_is_logged_as_an_error(caplog):
     )
 
 
-def test_success_logs_duration_and_result_but_not_the_ticket_or_the_reply(caplog):
+def test_success_logs_duration_and_result_but_not_the_ticket_or_the_summary(caplog):
     caplog.set_level(logging.INFO)
     chain = chain_returning(
         llm_output(
             priority=Priority.MEDIUM,
             sentiment=Sentiment.HIGH,
-            reply="That is great to hear, thank you!",
+            summary="Flat 4 is loud.",
         )
     )
 
@@ -201,7 +190,7 @@ def test_success_logs_duration_and_result_but_not_the_ticket_or_the_reply(caplog
         for m in messages
     )
     assert not any("Private resident complaint" in m for m in messages)
-    assert not any("great to hear" in m for m in messages)
+    assert not any("Flat 4" in m for m in messages)
 
 
 def chain_with_usage(output):

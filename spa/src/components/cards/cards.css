@@ -1,7 +1,6 @@
 .card {
   --card-accent: var(--muted);
-  --card-line: var(--border);
-  padding: 2px 0 0 12px;
+  gap: 10px;
   border-left: 3px solid var(--card-accent);
 }
 .card[data-card-type="urgent"] {
@@ -16,40 +15,28 @@
 .card[data-card-type="general"] {
   --card-accent: #5ee0b0;
 }
-.card[data-card-type="fallback"] {
+.card[data-card-type="fallback"],
+.card[data-card-type="none"] {
   border-left-style: dashed;
 }
-.card p {
-  margin: 0;
-}
 .card__title {
-  margin: 0 0 6px;
+  margin: 0;
   color: var(--card-accent);
-  font-size: 0.72rem;
-  font-weight: 700;
+  font-size: 0.8rem;
+  font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
-.card__reply {
-  font-size: 1.05rem;
-  line-height: 1.55;
-}
 .card__summary {
-  margin-top: 10px;
-  color: var(--muted);
-  font-size: 0.9rem;
+  margin: 0;
   line-height: 1.5;
-}
-.card__summary-label {
-  margin-right: 6px;
-  color: var(--text);
-  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 .badges {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin: 14px 0 0;
+  margin: 4px 0 0;
   padding: 0;
   list-style: none;
 }
@@ -59,7 +46,7 @@
   color: var(--badge-text, var(--muted));
   border-radius: 999px;
   padding: 3px 12px;
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   font-weight: 600;
 }
 .badge[data-priority="high"] {

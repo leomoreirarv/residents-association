@@ -3,13 +3,15 @@
   --bg: #0b0d12;
   --surface: #12151d;
   --border: #232838;
+  /* Around fields: 3:1 against the background, so everybody can find them. */
+  --field-line: #69718a;
   --text: #e7e9ee;
   --muted: #8b93a7;
+  --link: #aab6ff;
   --accent: #8b9bff;
   --accent-2: #c28bff;
   --accent-soft: rgba(139, 155, 255, 0.12);
   --accent-line: rgba(139, 155, 255, 0.3);
-  --accent-ring: rgba(139, 155, 255, 0.25);
   --error: #ff9b9b;
   font-family:
     ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial,
@@ -33,6 +35,114 @@ body {
   color: var(--text);
 }
 
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Parts that many pages share. */
+.page,
+.form,
+.panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.page {
+  gap: 24px;
+}
+.form {
+  gap: 12px;
+}
+.panel {
+  gap: 14px;
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+}
+.title {
+  margin: 0;
+  font-size: 1.3rem;
+  line-height: 1.3;
+}
+.question,
+.confirmation {
+  margin: 0;
+  font-size: 1.1rem;
+  line-height: 1.5;
+}
+.question,
+.form__label {
+  font-weight: 600;
+}
+.confirmation {
+  font-weight: 400;
+}
+.note,
+.error,
+.hint,
+.meta {
+  margin: 0;
+  line-height: 1.5;
+}
+.note,
+.hint,
+.meta {
+  color: var(--muted);
+}
+.hint {
+  font-size: 0.85rem;
+}
+.meta {
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+.error {
+  color: var(--error);
+}
+/* An empty message stays on the page for screen readers, but takes no space. */
+.note:empty {
+  position: absolute;
+}
+.link {
+  display: inline-flex;
+  align-items: center;
+  color: var(--link);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.link:hover {
+  color: var(--text);
+}
+.panel .link {
+  min-height: 44px;
+}
+.text-box,
+.select {
+  background: var(--surface);
+  border: 1px solid var(--field-line);
+  color: var(--text);
+  font: inherit;
+}
+.text-box {
+  display: block;
+  width: 100%;
+  min-height: 96px;
+  padding: 14px;
+  border-radius: 16px;
+  line-height: 1.5;
+  resize: vertical;
+}
+.text-box::placeholder {
+  color: var(--muted);
+}
+.select {
+  max-width: 100%;
+  min-height: 44px;
+  padding: 5px 12px;
+  border-radius: 8px;
+}
+
 /* The two buttons of the app. See docs/DESIGN.md. */
 .button,
 .button-main {
@@ -41,19 +151,20 @@ body {
   white-space: nowrap;
   cursor: pointer;
 }
+/* Buttons and links with this class look the same. */
 .button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
   padding: 5px 14px;
   background: transparent;
   border: 1px solid var(--border);
   border-radius: 8px;
   color: var(--text);
 }
-.button:hover:not(:disabled) {
+.button:hover:not(:disabled, [aria-disabled="true"]) {
   border-color: var(--accent);
-}
-.button:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
 }
 .button-main {
   padding: 9px 22px;
@@ -64,18 +175,25 @@ body {
   font-weight: 600;
   transition: transform 0.1s, filter 0.15s, opacity 0.15s;
 }
-.button-main:hover:not(:disabled) {
+.button-main:hover:not([aria-disabled="true"]) {
   filter: brightness(1.1);
 }
-.button-main:active:not(:disabled) {
+.button-main:active:not([aria-disabled="true"]) {
   transform: translateY(1px);
 }
 .button-main:focus-visible {
   outline: 2px solid var(--text);
   outline-offset: 2px;
 }
-.button:disabled,
-.button-main:disabled {
-  opacity: 0.35;
+:where(.button, .button-main):is(:disabled, [aria-disabled="true"]) {
+  opacity: 0.4;
   cursor: not-allowed;
+}
+@media (prefers-reduced-motion: reduce) {
+  .button-main {
+    transition: none;
+  }
+  .button-main:active {
+    transform: none;
+  }
 }

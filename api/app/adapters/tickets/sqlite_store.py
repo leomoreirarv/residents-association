@@ -4,6 +4,7 @@ from datetime import datetime
 from app.adapters.database import connect
 from app.domain.access import TicketFilter
 from app.domain.ticket import (
+    NOT_SORTED,
     Author,
     CardType,
     Change,
@@ -18,21 +19,25 @@ from app.domain.ticket import (
 )
 from app.domain.user import Role
 
-TICKETS = """
-CREATE TABLE IF NOT EXISTS tickets (
+# "responsible" is empty until the model or an admin picks a role. The other columns of the
+# model are empty until it has sorted the ticket. "reply" is from an older version, which
+# let the model answer. Nothing uses it any more.
+# sort_state: waiting (also while the model works), done, or failed.
+TICKET_COLUMNS = """
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     created_by TEXT NOT NULL,
     text TEXT NOT NULL,
     status TEXT NOT NULL,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
-    priority TEXT NOT NULL,
-    summary TEXT NOT NULL,
-    responsible TEXT NOT NULL,
-    sentiment TEXT NOT NULL,
-    card_type TEXT NOT NULL,
-    reply TEXT NOT NULL
-)
+    priority TEXT,
+    summary TEXT,
+    responsible TEXT,
+    sentiment TEXT,
+    card_type TEXT,
+    reply TEXT,
+    sort_state TEXT NOT NULL,
+    sort_attempts INTEGER NOT NULL DEFAULT 0
 """
 
 MESSAGES = """
@@ -64,21 +69,52 @@ CREATE TABLE IF NOT EXISTS history (
 
 SELECT = (
     "SELECT id, created_by, text, status, created_at, updated_at, "
-    "priority, summary, responsible, sentiment, card_type, reply FROM tickets "
+    "responsible, priority, summary, sentiment, card_type FROM tickets "
 )
 
 
 def upgrade(db: sqlite3.Connection) -> None:
     """Brings a database from an older version up to date. Does nothing the second time."""
-    columns = [row[1] for row in db.execute("PRAGMA table_info(messages)")]
-    if "as_admin" not in columns:
+    if "as_admin" not in columns_of(db, "messages"):
         # 0 is right for old messages: before this, an admin had no extra access to tickets.
         db.execute("ALTER TABLE messages ADD COLUMN as_admin INTEGER NOT NULL DEFAULT 0")
 
+    if "sort_state" not in columns_of(db, "tickets"):
+        allow_unsorted_tickets(db)
+
+
+def columns_of(db: sqlite3.Connection, table: str) -> list[str]:
+    return [row[1] for row in db.execute(f"PRAGMA table_info({table})")]
+
+
+def allow_unsorted_tickets(db: sqlite3.Connection) -> None:
+    """In older versions, the columns of the model could not be empty.
+
+    SQLite cannot change that on a table, so we copy the rows to a new one with the same name.
+    """
+    (last_id,) = db.execute(
+        "SELECT COALESCE(MAX(seq), 0) FROM sqlite_sequence WHERE name = 'tickets'"
+    ).fetchone()
+    db.execute(f"CREATE TABLE new_tickets ({TICKET_COLUMNS})")
+    columns = (
+        "id, created_by, text, status, created_at, updated_at, "
+        "priority, summary, responsible, sentiment, card_type, reply"
+    )
+    db.execute(
+        f"INSERT INTO new_tickets ({columns}, sort_state) SELECT {columns}, 'done' FROM tickets"
+    )
+    # This order matters. Renaming the old table would also change the REFERENCES in the
+    # other tables, and they would point to a table that is gone.
+    db.execute("DROP TABLE tickets")
+    db.execute("ALTER TABLE new_tickets RENAME TO tickets")
+    # SQLite remembers the last number it gave out. Without this, the number of a ticket that
+    # somebody deleted by hand could be used again, and get the replies of the old ticket.
+    db.execute("DELETE FROM sqlite_sequence WHERE name = 'tickets'")
+    db.execute("INSERT INTO sqlite_sequence (name, seq) VALUES ('tickets', ?)", (last_id,))
+
 
 def to_ticket(row: tuple) -> Ticket:
-    ticket_id, created_by, text, status, created_at, updated_at, *model = row
-    priority, summary, responsible, sentiment, card_type, reply = model
+    ticket_id, created_by, text, status, created_at, updated_at, responsible, *model = row
     return Ticket(
         id=ticket_id,
         created_by=created_by,
@@ -86,14 +122,22 @@ def to_ticket(row: tuple) -> Ticket:
         status=TicketStatus(status),
         created_at=datetime.fromisoformat(created_at),
         updated_at=datetime.fromisoformat(updated_at),
-        classification=TicketClassification(
-            priority=Priority(priority),
-            summary=summary,
-            responsible=Responsible(responsible),
-            sentiment=Sentiment(sentiment),
-            card_type=CardType(card_type),
-            reply=reply,
-        ),
+        responsible=Responsible(responsible) if responsible else None,
+        classification=to_classification(*model),
+    )
+
+
+def to_classification(
+    priority: str | None, summary: str | None, sentiment: str | None, card_type: str | None
+) -> TicketClassification | None:
+    # The four are saved together, so one of them tells enough.
+    if priority is None:
+        return None
+    return TicketClassification(
+        priority=Priority(priority),
+        summary=summary,
+        sentiment=Sentiment(sentiment),
+        card_type=CardType(card_type),
     )
 
 
@@ -125,36 +169,78 @@ class SqliteTicketStore:
     def __init__(self, path: str) -> None:
         self._path = path
         with connect(path) as db:
-            db.execute(TICKETS)
+            # One transaction: when an upgrade fails, the file stays as it was.
+            db.execute("BEGIN IMMEDIATE")
+            db.execute(f"CREATE TABLE IF NOT EXISTS tickets ({TICKET_COLUMNS})")
             db.execute(MESSAGES)
             db.execute(HISTORY)
             db.execute("CREATE INDEX IF NOT EXISTS messages_ticket ON messages (ticket_id)")
             db.execute("CREATE INDEX IF NOT EXISTS history_ticket ON history (ticket_id)")
             upgrade(db)
 
-    def add(
-        self, created_by: str, text: str, classification: TicketClassification, now: datetime
-    ) -> Ticket:
+    def add(self, created_by: str, text: str, now: datetime) -> Ticket:
         with connect(self._path) as db:
             ticket_id = db.execute(
-                "INSERT INTO tickets (created_by, text, status, created_at, updated_at, "
-                "priority, summary, responsible, sentiment, card_type, reply) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "INSERT INTO tickets "
+                "(created_by, text, status, created_at, updated_at, sort_state) "
+                "VALUES (?, ?, ?, ?, ?, 'waiting')",
+                (created_by, text, TicketStatus.NEW, now.isoformat(), now.isoformat()),
+            ).lastrowid
+        return Ticket(ticket_id, created_by, text, None, None, TicketStatus.NEW, now, now)
+
+    def count_since(self, created_by: str, start: datetime) -> int:
+        with connect(self._path) as db:
+            (count,) = db.execute(
+                "SELECT COUNT(*) FROM tickets WHERE created_by = ? AND created_at >= ?",
+                (created_by, start.isoformat()),
+            ).fetchone()
+        return count
+
+    def waiting(self, max_attempts: int) -> list[int]:
+        with connect(self._path) as db:
+            rows = db.execute(
+                "SELECT id FROM tickets WHERE sort_state = 'waiting' AND sort_attempts < ? "
+                "ORDER BY id",
+                (max_attempts,),
+            ).fetchall()
+        return [ticket_id for (ticket_id,) in rows]
+
+    def start_sorting(self, ticket_id: int, max_attempts: int) -> Ticket | None:
+        with connect(self._path) as db:
+            started = db.execute(
+                "UPDATE tickets SET sort_attempts = sort_attempts + 1 "
+                "WHERE id = ? AND sort_state = 'waiting' AND sort_attempts < ?",
+                (ticket_id, max_attempts),
+            )
+            if started.rowcount == 0:
+                return None
+        return self.get(ticket_id)
+
+    def save_sorting(
+        self, ticket_id: int, classification: TicketClassification, responsible: Responsible
+    ) -> None:
+        with connect(self._path) as db:
+            db.execute(
+                "UPDATE tickets SET priority = ?, summary = ?, sentiment = ?, card_type = ?, "
+                # COALESCE keeps the first one that is not empty: the role an admin picked.
+                "responsible = COALESCE(responsible, ?), sort_state = 'done' "
+                "WHERE id = ? AND sort_state = 'waiting'",
                 (
-                    created_by,
-                    text,
-                    TicketStatus.NEW,
-                    now.isoformat(),
-                    now.isoformat(),
                     classification.priority,
                     classification.summary,
-                    classification.responsible,
                     classification.sentiment,
                     classification.card_type,
-                    classification.reply,
+                    responsible,
+                    ticket_id,
                 ),
-            ).lastrowid
-        return Ticket(ticket_id, created_by, text, classification, TicketStatus.NEW, now, now)
+            )
+
+    def stop_sorting(self, ticket_id: int) -> None:
+        with connect(self._path) as db:
+            db.execute(
+                "UPDATE tickets SET sort_state = 'failed' WHERE id = ? AND sort_state = 'waiting'",
+                (ticket_id,),
+            )
 
     def get(self, ticket_id: int) -> Ticket | None:
         with connect(self._path) as db:
@@ -196,6 +282,7 @@ class SqliteTicketStore:
             if old == responsible:
                 return
             db.execute("UPDATE tickets SET responsible = ? WHERE id = ?", (responsible, ticket_id))
+            old = old or NOT_SORTED
             add_change(db, ticket_id, Change(author, ChangeKind.RESPONSIBLE, old, responsible, now))
 
     def history(self, ticket_id: int) -> list[Change]:

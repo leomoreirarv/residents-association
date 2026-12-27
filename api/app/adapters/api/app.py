@@ -1,6 +1,8 @@
 import logging
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
+from threading import Thread
 
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
@@ -10,16 +12,16 @@ from app.adapters.api.members import members_router
 from app.adapters.api.tickets import tickets_router
 from app.adapters.auth.sessions import Sessions
 from app.application.members import Members
+from app.application.sort_tickets import SortTickets
 from app.application.tickets import Tickets
 from app.domain.errors import (
-    ClassificationFailed,
-    DailyLimitReached,
     InvalidEmail,
     InvalidMessage,
     InvalidStatus,
     InvalidTicketText,
     NotAllowed,
     TicketNotFound,
+    TooManyTickets,
 )
 
 logger = logging.getLogger(__name__)
@@ -27,15 +29,26 @@ logger = logging.getLogger(__name__)
 
 def create_app(
     tickets: Tickets,
+    sorting: SortTickets,
     members: Members,
     sessions: Sessions,
     google_client_id: str,
     cookie_secure: bool = True,
 ) -> FastAPI:
-    app = FastAPI(title="RA Ticket Classifier")
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+        # Tickets that were not sorted because the app stopped. The list is made before the
+        # first request, so it has no new ticket in it, and no ticket is sorted twice.
+        waiting = sorting.waiting()
+        logger.info("Tickets that still wait for sorting: %d", len(waiting))
+        # daemon: the app can stop at any time. The rest then waits for the next start.
+        Thread(target=sorting.sort_all, args=(waiting,), daemon=True).start()
+        yield
+
+    app = FastAPI(title="Residents Association", lifespan=lifespan)
     app.state.sessions = sessions
     app.include_router(auth_router(sessions, google_client_id, cookie_secure))
-    app.include_router(tickets_router(tickets))
+    app.include_router(tickets_router(tickets, sorting))
     app.include_router(members_router(members))
 
     @app.middleware("http")
@@ -73,17 +86,8 @@ def create_app(
     async def handle_not_allowed(_request: Request, error: NotAllowed) -> JSONResponse:
         return JSONResponse(status_code=403, content={"detail": str(error)})
 
-    @app.exception_handler(ClassificationFailed)
-    async def handle_classification_failed(
-        _request: Request, _error: ClassificationFailed
-    ) -> JSONResponse:
-        # The cause is logged by the adapter. Do not leak details to the caller.
-        return JSONResponse(
-            status_code=502, content={"detail": "The ticket could not be classified."}
-        )
-
-    @app.exception_handler(DailyLimitReached)
-    async def handle_daily_limit(_request: Request, error: DailyLimitReached) -> JSONResponse:
+    @app.exception_handler(TooManyTickets)
+    async def handle_too_many(_request: Request, error: TooManyTickets) -> JSONResponse:
         # nginx also answers 429 (too many per minute). The code tells the SPA which one it is.
         return JSONResponse(status_code=429, content={"detail": str(error), "code": "daily_limit"})
 

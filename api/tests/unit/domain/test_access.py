@@ -8,12 +8,8 @@ import pytest
 from app.domain.access import Action, can, handles, sign
 from app.domain.ticket import (
     Author,
-    CardType,
-    Priority,
     Responsible,
-    Sentiment,
     Ticket,
-    TicketClassification,
     TicketStatus,
 )
 from app.domain.user import Role, User
@@ -45,20 +41,9 @@ CELLS = [
 ]
 
 
-def classified(responsible: Responsible) -> TicketClassification:
-    return TicketClassification(
-        priority=Priority.HIGH,
-        summary="Water leak.",
-        responsible=responsible,
-        sentiment=Sentiment.LOW,
-        card_type=CardType.URGENT,
-        reply="Thank you.",
-    )
-
-
-def ticket(own: bool, responsible: Responsible) -> Ticket:
+def ticket(own: bool, responsible: Responsible | None) -> Ticket:
     sender = "me@example.com" if own else "ben@example.com"
-    return Ticket(1, sender, "Water!", classified(responsible), TicketStatus.NEW, NOW, NOW)
+    return Ticket(1, sender, "Water!", responsible, None, TicketStatus.NEW, NOW, NOW)
 
 
 def test_the_table_has_every_role():
@@ -76,6 +61,15 @@ def test_rights_of_a_role(role, own, responsible, action, allowed):
 )
 def test_an_admin_can_do_everything_with_any_role(role, own, responsible, action):
     assert can(User("me@example.com", role, is_admin=True), action, ticket(own, responsible))
+
+
+@pytest.mark.parametrize(("role", "action"), list(product(Role, Action)))
+def test_only_an_admin_and_the_sender_reach_a_ticket_without_a_role(role, action):
+    user = User("me@example.com", role)
+
+    assert not can(user, action, ticket(OTHER, None))
+    assert can(user, action, ticket(OWN, None)) is (action in TALK)
+    assert can(User("me@example.com", role, is_admin=True), action, ticket(OTHER, None))
 
 
 def test_the_sender_of_a_ticket_does_not_handle_it():

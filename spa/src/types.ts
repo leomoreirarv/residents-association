@@ -5,13 +5,12 @@ export type Sentiment = "low" | "normal" | "high";
 /** Which card the UI shows. The model picks one value from this fixed menu. */
 export type CardType = "urgent" | "question" | "complaint" | "general";
 
+/** What the model says about a ticket. */
 export interface TicketResult {
   priority: Priority;
   summary: string;
-  responsible: Responsible;
   sentiment: Sentiment;
   cardType: CardType;
-  reply: string;
 }
 
 export type Role = "resident" | "chair_person" | "treasurer" | "secretary";
@@ -32,33 +31,65 @@ export type TicketStatus =
   | "rejected"
   | "closed";
 
-export interface SavedTicket {
+/** The answer to a new ticket. The page shows the message as it is. */
+export interface Receipt {
+  id: number;
+  message: string;
+}
+
+interface AnyTicket {
   id: number;
   status: TicketStatus;
   text: string;
+  createdAt: string;
+  /** The last status or reply. */
+  updatedAt: string;
+}
+
+/** What the API sends to the person who wrote the ticket: nothing from the model. */
+export interface SenderTicket extends AnyTicket {
+  view: "sender";
+}
+
+/** What the API sends to the people who handle the ticket. */
+export interface HandlerTicket extends AnyTicket {
+  view: "handler";
   /** Email address of the person who sent it. */
   createdBy: string;
   /** Sent by the person who is logged in. */
   mine: boolean;
   /** Decided by the API, for the person who is logged in. */
   canChangeStatus: boolean;
-  createdAt: string;
-  updatedAt: string;
-  result: TicketResult;
+  canForward: boolean;
+  /** null while nobody has sorted the ticket. */
+  responsible: Responsible | null;
+  /** null when the model has not sorted it, or could not. */
+  result: TicketResult | null;
 }
 
-export interface Message {
-  /** null when the reader only sent the ticket, and the message is from somebody else. */
-  author: string | null;
-  authorRole: Role;
-  /** Written with the admin permission: show "Admin", not the role. */
-  asAdmin: boolean;
+export type SavedTicket = SenderTicket | HandlerTicket;
+
+export type SenderAuthor = "you" | "committee";
+
+export interface SenderDetail {
+  view: "sender";
+  ticket: SenderTicket;
+  messages: { by: SenderAuthor; text: string; createdAt: string }[];
+  changes: { by: SenderAuthor; status: TicketStatus; createdAt: string }[];
+}
+
+export interface HandlerMessage {
+  /** asAdmin: show "Admin", not the role. */
+  author: { email: string; role: Role; asAdmin: boolean };
   mine: boolean;
   text: string;
   createdAt: string;
 }
 
-export interface TicketDetail {
-  ticket: SavedTicket;
-  messages: Message[];
+export interface HandlerDetail {
+  view: "handler";
+  ticket: HandlerTicket;
+  messages: HandlerMessage[];
 }
+
+export type TicketDetail = SenderDetail | HandlerDetail;

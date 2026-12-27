@@ -2,7 +2,7 @@ import { useState } from "react";
 import { ticketErrorMessage } from "../lib/ticketErrors";
 
 /** For a form: says if the action is running, and keeps its error message. */
-export function useAction() {
+export function useAction(messageFor: (cause: unknown) => string = ticketErrorMessage) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
 
@@ -14,7 +14,7 @@ export function useAction() {
       await action();
       return true;
     } catch (cause) {
-      setError(ticketErrorMessage(cause));
+      setError(messageFor(cause));
       return false;
     } finally {
       setBusy(false);

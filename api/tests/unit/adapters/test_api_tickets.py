@@ -14,6 +14,7 @@ from app.adapters.tickets.sqlite_store import SqliteTicketStore
 from app.application.classify_ticket import ClassifyTicket
 from app.application.members import Members
 from app.application.ports import ClassifierAnswer
+from app.application.sort_tickets import SortTickets
 from app.application.tickets import Tickets
 from app.application.token_budget import TokenBudget
 from app.domain.errors import ClassificationFailed
@@ -35,12 +36,10 @@ class FakeModel:
         result = TicketClassification(
             priority=Priority.HIGH,
             summary=f"About: {text}",
-            responsible=Responsible.TREASURER,
             sentiment=Sentiment.LOW,
             card_type=CardType.URGENT,
-            reply="Thank you.",
         )
-        return ClassifierAnswer(result, TokenUsage(1, 1))
+        return ClassifierAnswer(result, Responsible.TREASURER, TokenUsage(1, 1))
 
 
 class FakeGoogle:
@@ -65,8 +64,10 @@ def log_in(tmp_path, model):
     accounts.save(User("admin@example.com", Role.RESIDENT))
     accounts.set_admin("admin@example.com", True)
     budget = TokenBudget(InMemoryUsageStore(), 100_000, daily_limit_per_user=100_000)
+    store = SqliteTicketStore(path)
     app = create_app(
-        Tickets(ClassifyTicket(model, budget), SqliteTicketStore(path)),
+        Tickets(store, daily_limit_per_user=100),
+        SortTickets(ClassifyTicket(model, budget), store),
         Members(accounts),
         Sessions(accounts, FakeGoogle(), secret="s" * 32),
         google_client_id="x",
@@ -107,18 +108,85 @@ def test_a_sent_ticket_is_saved_as_new(ben):
     assert ticket["id"] == 1
     assert ticket["status"] == "new"
     assert ticket["text"] == "Broken gate"
-    assert ticket["created_by"] == "ben@example.com"
-    assert ticket["mine"] is True
-    assert ticket["classification"]["ticket_summary"] == "About: Broken gate"
 
 
-def test_a_failed_ticket_is_not_saved(log_in, model):
+def test_the_people_who_handle_a_ticket_get_everything(log_in, ben):
+    [ticket] = log_in("treasurer").get("/tickets").json()
+
+    assert ticket["view"] == "handler"
+    assert (ticket["created_by"], ticket["mine"]) == ("ben@example.com", False)
+    assert ticket["responsible"] == "treasurer"
+    assert ticket["classification"] == {
+        "priority": "high",
+        "summary": "About: Broken gate",
+        "sentiment": "low",
+        "card_type": "urgent",
+    }
+
+
+def test_the_sender_gets_no_hidden_value_in_any_answer(log_in, ben):
+    """Looks at the raw text of the answers, so a new field with a new name is found too."""
+    treasurer, admin = log_in("treasurer"), log_in("admin")
+    reply(treasurer, "Which gate?")
+    reply(admin, "We will look.")
+    set_status(treasurer, "acting")
+    send_to(treasurer, "secretary")
+
+    answers = [
+        ben.post("/ticket", json={"text": "Second"}),
+        ben.get("/tickets"),
+        ben.get("/tickets/1"),
+        reply(ben, "The north one."),
+    ]
+
+    hidden = [
+        *("high", "urgent", "low", "About:"),  # what the model said
+        *("treasurer", "secretary", "chair", "admin", "resident", "@example.com"),  # who
+        *("priority", "summary", "sentiment", "card", "responsible", "role", "author"),
+        *("classification", "can_", "forward"),
+    ]
+    for answer in answers:
+        assert answer.status_code == 200
+        assert [value for value in hidden if value in answer.text] == []
+
+
+def test_the_sender_gets_exactly_these_fields(log_in, ben):
+    treasurer = log_in("treasurer")
+    reply(treasurer, "Which gate?")
+    set_status(treasurer, "acting")
+
+    detail = ben.get("/tickets/1").json()
+
+    assert set(detail) == {"ticket", "messages", "history"}
+    ticket_fields = {"view", "id", "status", "text", "created_at", "updated_at"}
+    assert set(detail["ticket"]) == set(ben.get("/tickets").json()[0]) == ticket_fields
+    assert set(detail["messages"][0]) == {"by", "text", "created_at"}
+    assert set(detail["history"][0]) == {"by", "old", "new", "created_at"}
+
+
+def test_only_an_admin_and_the_sender_see_a_ticket_that_is_not_sorted(log_in, model):
     model.works = False
-    client = log_in("ben")
+    ben = log_in("ben")
+    ben.post("/ticket", json={"text": "Broken gate"})
 
-    assert client.post("/ticket", json={"text": "Broken gate"}).status_code == 502
+    assert [ticket["id"] for ticket in ben.get("/tickets").json()] == [1]
+    assert log_in("treasurer").get("/tickets").json() == []
+    assert log_in("treasurer").get("/tickets/1").status_code == 404
+    [ticket] = log_in("admin").get("/tickets").json()
+    assert (ticket["responsible"], ticket["classification"]) == (None, None)
+    assert ticket["can_forward"] is True
 
-    assert client.get("/tickets").json() == []
+
+def test_an_admin_gives_a_ticket_that_is_not_sorted_to_a_role(log_in, model):
+    model.works = False
+    log_in("ben").post("/ticket", json={"text": "Broken gate"})
+
+    answer = send_to(log_in("admin"), "secretary")
+
+    assert answer.json()["ticket"]["responsible"] == "secretary"
+    seen = log_in("secretary").get("/tickets/1").json()
+    assert (seen["ticket"]["classification"], seen["ticket"]["can_change_status"]) == (None, True)
+    assert [(h["old"], h["new"]) for h in seen["history"]] == [("not_sorted", "secretary")]
 
 
 def test_a_committee_member_gets_the_tickets_for_their_role_and_their_own(log_in, ben):
@@ -157,13 +225,15 @@ def test_a_member_can_only_talk_on_their_own_ticket_for_another_role(log_in):
 
 
 @pytest.mark.parametrize(
-    ("name", "allowed"), [("ben", False), ("treasurer", True), ("admin", True)]
+    ("name", "view"), [("ben", "sender"), ("treasurer", "handler"), ("admin", "handler")]
 )
-def test_the_answer_says_what_the_user_can_do(log_in, ben, name, allowed):
+def test_the_answer_says_what_the_user_can_do(log_in, ben, name, view):
     client = log_in(name)
 
     for ticket in (client.get("/tickets").json()[0], client.get("/tickets/1").json()["ticket"]):
-        assert (ticket["can_change_status"], ticket["can_forward"]) == (allowed, allowed)
+        assert ticket["view"] == view
+        if view == "handler":
+            assert (ticket["can_change_status"], ticket["can_forward"]) == (True, True)
 
 
 def test_sending_a_ticket_to_another_role_moves_it(log_in, ben):
@@ -176,7 +246,7 @@ def test_sending_a_ticket_to_another_role_moves_it(log_in, ben):
     assert treasurer.get("/tickets/1").status_code == 404
     assert treasurer.get("/tickets").json() == []
     ticket = secretary.get("/tickets/1").json()["ticket"]
-    assert ticket["classification"]["ticket_responsible"] == "secretary"
+    assert ticket["responsible"] == "secretary"
     assert set_status(secretary, "acting").status_code == 200
 
 
@@ -187,7 +257,7 @@ def test_sending_answers_with_the_ticket_when_it_is_still_visible(log_in, ben):
     by_admin = send_to(log_in("admin"), "secretary")
 
     assert (own.status_code, by_admin.status_code) == (200, 200)
-    assert own.json()["ticket"]["can_forward"] is False
+    assert own.json()["ticket"]["view"] == "sender"
     assert by_admin.json()["ticket"]["can_forward"] is True
 
 
@@ -228,8 +298,8 @@ def test_the_sender_sees_only_status_changes_and_no_names(log_in, ben):
     after = ben.get("/tickets/1").json()
 
     [change] = after["history"]
-    assert (change["kind"], change["old"], change["new"]) == ("status", "new", "acting")
-    assert change["author"] is None
+    assert (change["old"], change["new"]) == ("new", "acting")
+    assert change["by"] == "committee"
     # The time of the last change must not give the forward away.
     assert after["ticket"]["updated_at"] == before["ticket"]["updated_at"]
 
@@ -243,8 +313,9 @@ def test_a_member_who_only_sent_the_ticket_gets_the_same_as_a_resident(log_in):
 
     seen = secretary.get("/tickets/1").json()
 
-    assert [message["author"] for message in seen["messages"]] == [None]
-    assert [(h["kind"], h["author"]) for h in seen["history"]] == [("status", None)]
+    assert seen["ticket"]["view"] == "sender"
+    assert [message["by"] for message in seen["messages"]] == ["committee"]
+    assert [(h["new"], h["by"]) for h in seen["history"]] == [("acting", "committee")]
 
 
 def test_an_admin_with_the_resident_role_signs_as_admin(log_in, ben):
@@ -252,11 +323,14 @@ def test_an_admin_with_the_resident_role_signs_as_admin(log_in, ben):
     assert reply(admin).status_code == 200
     assert set_status(admin, "acting").status_code == 200
 
-    [message] = ben.get("/tickets/1").json()["messages"]
+    [message] = log_in("treasurer").get("/tickets/1").json()["messages"]
 
-    assert (message["as_admin"], message["author"]) == (True, None)
-    # Still a role that the page before this version knows.
-    assert message["author_role"] == "resident"
+    assert message["author"] == {
+        "email": "admin@example.com",
+        "role": "resident",
+        "as_admin": True,
+    }
+    assert ben.get("/tickets/1").json()["messages"][0]["by"] == "committee"
 
 
 def test_an_admin_with_the_resident_role_replies_on_their_own_ticket_as_a_resident(log_in):
@@ -268,7 +342,7 @@ def test_an_admin_with_the_resident_role_replies_on_their_own_ticket_as_a_reside
 
     seen = admin.get("/tickets/1").json()
 
-    assert [message["as_admin"] for message in seen["messages"]] == [False]
+    assert [message["author"]["as_admin"] for message in seen["messages"]] == [False]
     assert [(h["kind"], h["author"]["as_admin"]) for h in seen["history"]] == [
         ("status", True),
         ("responsible", True),
@@ -319,13 +393,14 @@ def test_both_sides_reply_on_the_same_ticket(log_in, ben):
     seen_by_ben = ben.get("/tickets/1").json()["messages"]
     seen_by_treasurer = treasurer.get("/tickets/1").json()["messages"]
 
-    assert [(m["text"], m["author_role"], m["mine"]) for m in seen_by_ben] == [
-        ("Which gate?", "treasurer", False),
-        ("The north one.", "resident", True),
+    assert [(m["text"], m["by"]) for m in seen_by_ben] == [
+        ("Which gate?", "committee"),
+        ("The north one.", "you"),
     ]
-    # Residents do not get the private address of a committee member.
-    assert [m["author"] for m in seen_by_ben] == [None, "ben@example.com"]
-    assert [m["author"] for m in seen_by_treasurer] == ["treasurer@example.com", "ben@example.com"]
+    assert [(m["author"]["email"], m["mine"]) for m in seen_by_treasurer] == [
+        ("treasurer@example.com", True),
+        ("ben@example.com", False),
+    ]
 
 
 @pytest.mark.parametrize("text", ["", " \n", "a" * 2001])

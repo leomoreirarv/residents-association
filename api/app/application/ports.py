@@ -17,6 +17,7 @@ from app.domain.user import User
 
 class ClassifierAnswer(NamedTuple):
     classification: TicketClassification
+    responsible: Responsible
     usage: TokenUsage
 
 
@@ -42,9 +43,31 @@ class UsageStore(Protocol):
 class TicketStore(Protocol):
     """Port: saves the tickets, the messages people write on them, and their history."""
 
-    def add(
-        self, created_by: str, text: str, classification: TicketClassification, now: datetime
-    ) -> Ticket: ...
+    def add(self, created_by: str, text: str, now: datetime) -> Ticket:
+        """The new ticket has no role and no classification, and waits for sorting."""
+        ...
+
+    def count_since(self, created_by: str, start: datetime) -> int:
+        """How many tickets this person sent since then."""
+        ...
+
+    def waiting(self, max_attempts: int) -> list[int]:
+        """Ids of the tickets that wait for sorting and had fewer attempts, oldest first."""
+        ...
+
+    def start_sorting(self, ticket_id: int, max_attempts: int) -> Ticket | None:
+        """Counts one attempt. None when the ticket does not wait, or had all its attempts."""
+        ...
+
+    def save_sorting(
+        self, ticket_id: int, classification: TicketClassification, responsible: Responsible
+    ) -> None:
+        """Keeps the role when an admin was faster. Leaves updated_at as it is."""
+        ...
+
+    def stop_sorting(self, ticket_id: int) -> None:
+        """The ticket does not wait any more, and stays without a classification."""
+        ...
 
     def get(self, ticket_id: int) -> Ticket | None: ...
 

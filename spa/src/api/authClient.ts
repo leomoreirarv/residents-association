@@ -25,15 +25,16 @@ export interface AuthClient {
 }
 
 interface Options {
+  baseUrl?: string;
   fetchFn?: typeof fetch;
 }
 
-export function createAuthClient({ fetchFn }: Options = {}): AuthClient {
+export function createAuthClient({ baseUrl = "", fetchFn }: Options = {}): AuthClient {
   const doFetch: typeof fetch = fetchFn ?? ((input, init) => fetch(input, init));
 
   return {
     async me() {
-      const response = await doFetch("/me");
+      const response = await doFetch(`${baseUrl}/me`);
       if (response.status === 401) return null;
       const user = response.ok ? toUser(await response.json().catch(() => null)) : null;
       if (!user) throw new Error(`Cannot check the login (status ${response.status}).`);
@@ -41,7 +42,7 @@ export function createAuthClient({ fetchFn }: Options = {}): AuthClient {
     },
 
     async googleClientId() {
-      const response = await doFetch("/config");
+      const response = await doFetch(`${baseUrl}/config`);
       const body = (await response.json().catch(() => null)) as {
         google_client_id?: unknown;
       } | null;
@@ -52,7 +53,7 @@ export function createAuthClient({ fetchFn }: Options = {}): AuthClient {
     },
 
     async logIn(credential) {
-      const response = await doFetch("/login", {
+      const response = await doFetch(`${baseUrl}/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ credential }),
@@ -67,7 +68,7 @@ export function createAuthClient({ fetchFn }: Options = {}): AuthClient {
     },
 
     async logOut() {
-      const response = await doFetch("/logout", { method: "POST" });
+      const response = await doFetch(`${baseUrl}/logout`, { method: "POST" });
       if (!response.ok) throw new Error(`Log out failed (status ${response.status}).`);
     },
   };
