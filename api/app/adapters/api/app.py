@@ -15,10 +15,12 @@ from app.application.members import Members
 from app.application.sort_tickets import SortTickets
 from app.application.tickets import Tickets
 from app.domain.errors import (
+    AlreadyMember,
     InvalidEmail,
     InvalidMessage,
     InvalidStatus,
     InvalidTicketText,
+    MemberNotFound,
     NotAllowed,
     TicketNotFound,
     TooManyTickets,
@@ -87,8 +89,13 @@ def create_app(
     async def handle_invalid_input(_request: Request, error: Exception) -> JSONResponse:
         return JSONResponse(status_code=422, content={"detail": str(error)})
 
+    @app.exception_handler(AlreadyMember)
+    async def handle_conflict(_request: Request, error: AlreadyMember) -> JSONResponse:
+        return JSONResponse(status_code=409, content={"detail": str(error)})
+
     @app.exception_handler(TicketNotFound)
-    async def handle_not_found(_request: Request, error: TicketNotFound) -> JSONResponse:
+    @app.exception_handler(MemberNotFound)
+    async def handle_not_found(_request: Request, error: Exception) -> JSONResponse:
         return JSONResponse(status_code=404, content={"detail": str(error)})
 
     @app.exception_handler(NotAllowed)

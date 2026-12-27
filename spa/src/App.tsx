@@ -5,8 +5,8 @@ import CommitteeTicketsPage from "./components/committee/CommitteeTicketsPage";
 import type { PageLink } from "./components/frame/PageLinks";
 import ResidentHeader from "./components/frame/ResidentHeader";
 import SideMenu from "./components/frame/SideMenu";
-import MembersPage from "./components/members/MembersPage";
 import PageTitle from "./components/PageTitle";
+import PeoplePage from "./components/people/PeoplePage";
 import MyTicketsPage from "./components/tickets/MyTicketsPage";
 import NewTicketPage from "./components/tickets/NewTicketPage";
 import TicketPage from "./components/tickets/TicketPage";
@@ -95,7 +95,7 @@ export default function App({ client, user, onSessionEnded, onUserChanged, ...se
         );
       case "people":
         if (!user.isAdmin) return <NotFoundPage />;
-        return <MembersPage {...shared} ownEmail={user.email} onOwnRoleChanged={onUserChanged} />;
+        return <PeoplePage {...shared} user={user} onUserChanged={onUserChanged} />;
       default:
         return <NotFoundPage />;
     }
@@ -118,7 +118,7 @@ export default function App({ client, user, onSessionEnded, onUserChanged, ...se
     allTickets(user.isAdmin ? "All tickets" : "Tickets"),
     newTicket,
     link("/my-tickets", myTickets),
-    ...(user.isAdmin ? [link("/people", "Members")] : []),
+    ...(user.isAdmin ? [link("/people", "People")] : []),
   ];
   const residentLinks = committee
     ? [newTicket, link("/my-tickets", myTickets), allTickets("Committee tickets")]

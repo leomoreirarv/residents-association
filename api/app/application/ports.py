@@ -12,7 +12,7 @@ from app.domain.ticket import (
     TicketStatus,
 )
 from app.domain.usage import TokenUsage
-from app.domain.user import User
+from app.domain.user import Role, User
 
 
 class ClassifierAnswer(NamedTuple):
@@ -105,8 +105,12 @@ class MemberStore(Protocol):
 
     def all(self) -> list[User]: ...
 
-    def save(self, user: User) -> None:
-        """Adds the person or changes the role. Never changes is_admin."""
+    def add(self, email: str, role: Role) -> bool:
+        """False when the address is already on the list. Then nothing changes."""
+        ...
+
+    def set_role(self, email: str, role: Role) -> bool:
+        """False when the address is not on the list. Never changes is_admin."""
         ...
 
     def remove(self, email: str) -> bool: ...

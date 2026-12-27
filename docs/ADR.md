@@ -33,9 +33,9 @@ An ADR (Architecture Decision Record) says what we decided, why, and what it cos
 | [015](#adr-015-an-admin-permission-and-a-members-page) | An admin permission and a Members page | Accepted, "no access to tickets" is superseded by 016 |
 | [016](#adr-016-each-role-handles-its-own-tickets-and-an-admin-handles-all) | Each role handles its own tickets, and an admin handles all | Accepted |
 | [017](#adr-017-a-history-of-status-changes-and-forwards) | A history of status changes and forwards | Accepted |
-| [018](#adr-018-save-a-ticket-first-sort-it-after-the-answer) | Save a ticket first, sort it after the answer | Accepted, not merged yet |
-| [019](#adr-019-the-sender-gets-a-different-answer-than-the-committee) | The sender gets a different answer than the committee | Accepted, not merged yet |
-| [020](#adr-020-real-addresses-and-the-api-under-api) | Real addresses, and the API under /api | Accepted, not merged yet |
+| [018](#adr-018-save-a-ticket-first-sort-it-after-the-answer) | Save a ticket first, sort it after the answer | Accepted |
+| [019](#adr-019-the-sender-gets-a-different-answer-than-the-committee) | The sender gets a different answer than the committee | Accepted |
+| [020](#adr-020-real-addresses-and-the-api-under-api) | Real addresses, and the API under /api | Accepted |
 | [021](#adr-021-filter-the-list-in-the-browser-and-keep-the-filters-in-the-address) | Filter the list in the browser, and keep the filters in the address | Accepted, not merged yet |
 | [022](#adr-022-one-call-changes-the-status-and-the-role) | One call changes the status and the role | Accepted, not merged yet |
 
@@ -295,7 +295,7 @@ Still open: [how long to keep tickets](#not-decided-yet).
 ## ADR-015: An admin permission and a Members page
 
 - **Date:** 2026-12-26
-- **Status:** Accepted. Merged in #10 and deployed on 2026-12-26. "No access to tickets" is superseded by ADR-016.
+- **Status:** Accepted. Merged in #10 and deployed on 2026-12-26. "No access to tickets" is superseded by ADR-016. The page is now called People.
 
 **Context:** Until now, only somebody with access to the server could approve people. Adding a committee member must be possible in the app, but not for everybody on the committee.
 
@@ -366,7 +366,7 @@ The people who handle the ticket see everything. The sender sees only the status
 ## ADR-018: Save a ticket first, sort it after the answer
 
 - **Date:** 2026-12-27
-- **Status:** Accepted, not merged yet. Replaces "save each ticket after the model has sorted it" in ADR-012, the reply of the model in ADR-002, and "come back tomorrow" in ADR-008.
+- **Status:** Accepted. Merged on 2026-12-27 in #13. Replaces "save each ticket after the model has sorted it" in ADR-012, the reply of the model in ADR-002, and "come back tomorrow" in ADR-008.
 
 **Context:** The sender waited for the model, and lost the ticket when the model failed or the daily tokens were used up. The answer of the model also looked like a decision of the committee.
 
@@ -392,7 +392,7 @@ The people who handle the ticket see everything. The sender sees only the status
 ## ADR-019: The sender gets a different answer than the committee
 
 - **Date:** 2026-12-27
-- **Status:** Accepted, not merged yet. Replaces "a resident sees the role of a committee member" in ADR-013, and "the resident sees" in the context of ADR-003.
+- **Status:** Accepted. Merged on 2026-12-27 in #13. Replaces "a resident sees the role of a committee member" in ADR-013, and "the resident sees" in the context of ADR-003.
 
 **Context:** Residents must not see what the model wrote, or who a ticket was sent to. Hiding it only on the page is not enough: everybody can open the network tab of the browser.
 
@@ -412,7 +412,7 @@ The two kinds are separate classes without a shared base class.
 ## ADR-020: Real addresses, and the API under /api
 
 - **Date:** 2026-12-27
-- **Status:** Accepted, not merged yet
+- **Status:** Accepted. Merged on 2026-12-27 in #13.
 
 **Context:** A resident gets a link to a ticket, so `/tickets/12` must open that ticket, also after a reload. But the API used the same paths. Until now nginx looked at the `Accept` header, and sent typed addresses to the start page.
 
@@ -473,7 +473,7 @@ We measured 5,000 made-up tickets of about 390 characters, with a fake API answe
 **Consequences:**
 
 - Everything is saved, or nothing.
-- The two old calls, `PUT .../status` and `PUT .../responsible`, stay until no browser uses the old page any more. So the API can be deployed before the SPA.
+- The two old calls, `PUT .../status` and `PUT .../responsible`, stayed for one version, so that the API could be deployed before the SPA. They are gone since the People page.
 
 ---
 

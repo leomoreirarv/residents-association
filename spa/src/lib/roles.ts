@@ -1,6 +1,6 @@
 import type { Responsible, Role, User } from "../types";
 
-/** In the order that the Members page shows them. */
+/** In the order that the People page shows them. */
 export const ROLES: Role[] = ["chair_person", "treasurer", "secretary", "resident"];
 
 /** The roles that a ticket can be sent to. */

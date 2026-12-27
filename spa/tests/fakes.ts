@@ -10,7 +10,8 @@ export function fakeClient(overrides: Partial<ApiClient> = {}): ApiClient {
     change: vi.fn(),
     reply: vi.fn(),
     listMembers: vi.fn().mockResolvedValue([]),
-    saveMember: vi.fn(),
+    addMember: vi.fn(),
+    changeRole: vi.fn(),
     removeMember: vi.fn(),
     ...overrides,
   };

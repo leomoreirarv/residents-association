@@ -132,14 +132,6 @@ class ChangeRequest(BaseModel):
     responsible: Responsible | None = None
 
 
-class StatusRequest(BaseModel):
-    status: TicketStatus
-
-
-class ResponsibleRequest(BaseModel):
-    responsible: Responsible
-
-
 class MessageRequest(BaseModel):
     # The use case checks blank and too long texts.
     text: str

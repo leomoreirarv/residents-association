@@ -1,0 +1,78 @@
+/* Stays visible while somebody works far down in the list. */
+.people__message {
+  position: sticky;
+  top: 8px;
+  z-index: 1;
+}
+.people__message:has(.note:empty) {
+  position: absolute;
+}
+/* Keeps the message from covering the control that has the focus. */
+.people__add :is(input, select, button),
+.people__table :is(select, button) {
+  scroll-margin-block: 84px;
+}
+.people__group:last-child {
+  padding-bottom: 64px;
+}
+.people__add,
+.people__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+.people__actions {
+  gap: 8px;
+}
+.people__address {
+  flex: 1 1 240px;
+  max-width: 480px;
+}
+.people__group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.people__email {
+  font-weight: 600;
+}
+.people__admin {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 0 8px;
+  border: 1px solid var(--accent-line);
+  border-radius: 3px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: 0.8rem;
+}
+.people__question {
+  margin: 0 0 8px;
+  line-height: 1.5;
+}
+.warning {
+  margin: 0;
+  padding: 8px 12px;
+  background: var(--warning-soft);
+  border: 1px solid var(--warning);
+  border-radius: var(--radius);
+  color: var(--warning);
+  line-height: 1.5;
+}
+@media (width >= 1080px) {
+  .people__table {
+    table-layout: fixed;
+  }
+  .people__table td {
+    padding-block: 4px;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+}
+@media (width < 1080px) {
+  .people__table .people__email {
+    flex-basis: 100%;
+    font-size: 1rem;
+  }
+}

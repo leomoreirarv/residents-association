@@ -24,10 +24,16 @@ def members_router(members: Members) -> APIRouter:
     def list_members(user: CurrentUser) -> list[UserResponse]:
         return response(user)
 
+    @router.post("/members", response_model=list[UserResponse])
+    def add_member(body: MemberRequest, user: CurrentUser) -> list[UserResponse]:
+        members.add(body.email, body.role, user)
+        logger.info("Member added: role=%s", body.role)
+        return response(user)
+
     @router.put("/members", response_model=list[UserResponse])
-    def put_member(body: MemberRequest, user: CurrentUser) -> list[UserResponse]:
-        members.save(body.email, body.role, user)
-        logger.info("Member saved: role=%s", body.role)
+    def change_role(body: MemberRequest, user: CurrentUser) -> list[UserResponse]:
+        members.set_role(body.email, body.role, user)
+        logger.info("Role changed: role=%s", body.role)
         return response(user)
 
     @router.post("/members/remove", response_model=list[UserResponse])

@@ -1,4 +1,4 @@
-"""Manage the people who can log in with Google. Admins can also do this on the Members page.
+"""Manage the people who can log in with Google. Admins can also do this on the People page.
 
     python -m app.accounts add ana@example.com --role chair_person
     python -m app.accounts add ben@example.com               (a resident)
@@ -8,7 +8,9 @@
     python -m app.accounts remove ben@example.com
 
 Roles: chair_person, treasurer, secretary and resident.
-"add" on an address that is on the list changes its role. It stays an admin if it was one.
+"add" with --role on an address that is on the list changes its role. Without --role, a new
+address is a resident, and an address that is on the list keeps its role. "add" never changes
+who is an admin.
 Only this command can make somebody an admin.
 """
 
@@ -20,6 +22,8 @@ from app.adapters.auth.accounts import Accounts
 from app.config import DEFAULT_DATABASE_PATH
 from app.domain.errors import InvalidEmail
 from app.domain.user import Role, User, clean_email
+
+ROLE_HELP = "without it, a new address is a resident, and a known address keeps its role"
 
 
 def email_address(value: str) -> str:
@@ -34,7 +38,7 @@ def main(argv: list[str] | None = None) -> None:
     commands = parser.add_subparsers(dest="command", required=True)
     add = commands.add_parser("add")
     add.add_argument("email", type=email_address)
-    add.add_argument("--role", choices=[role.value for role in Role], default=Role.RESIDENT)
+    add.add_argument("--role", choices=[role.value for role in Role], help=ROLE_HELP)
     admin = commands.add_parser("admin")
     admin.add_argument("email", type=email_address)
     admin.add_argument("--off", action="store_true", help="take the admin permission away")
@@ -45,8 +49,11 @@ def main(argv: list[str] | None = None) -> None:
     # Not Settings: this needs no API key.
     accounts = Accounts(os.environ.get("DATABASE_PATH", DEFAULT_DATABASE_PATH))
     if args.command == "add":
-        user = User(args.email, Role(args.role))
-        accounts.save(user)
+        if args.role:
+            accounts.save(User(args.email, Role(args.role)))
+        else:
+            accounts.add(args.email, Role.RESIDENT)
+        user = next(user for user in accounts.all() if user.email == args.email)
         print(f"{user.email} can log in ({user.role}).")
     elif args.command == "admin":
         if not accounts.set_admin(args.email, not args.off):

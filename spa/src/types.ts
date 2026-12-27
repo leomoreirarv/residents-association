@@ -18,7 +18,7 @@ export type Role = "resident" | "chair_person" | "treasurer" | "secretary";
 export interface User {
   email: string;
   role: Role;
-  /** Sees every ticket and the Members page. Separate from the role. */
+  /** Sees every ticket and the People page. Separate from the role. */
   isAdmin: boolean;
 }
 

@@ -47,7 +47,7 @@ describe("addresses", () => {
     ["/tickets", admin, "All tickets"],
     ["/tickets/12", resident, "Ticket #12"],
     ["/my-tickets", treasurer, "My own tickets"],
-    ["/people", admin, "Members"],
+    ["/people", admin, "People"],
     ["/people", treasurer, "Page not found"],
     ["/people", resident, "Page not found"],
     ["/tickets/abc", resident, "Page not found"],
@@ -107,10 +107,10 @@ describe("addresses", () => {
     expect(window.location.pathname).toBe("/");
   });
 
-  it("shows the link to the members only to an admin", () => {
+  it("shows the link to the people only to an admin", () => {
     setup(treasurer);
 
-    expect(screen.queryByRole("link", { name: "Members" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "People" })).not.toBeInTheDocument();
   });
 });
 
@@ -129,10 +129,10 @@ describe("the two designs", () => {
 
   it.each([
     [treasurer, ["Tickets", "New ticket", "My own tickets"], "Treasurer"],
-    [admin, ["All tickets", "New ticket", "My own tickets", "Members"], "Admin"],
+    [admin, ["All tickets", "New ticket", "My own tickets", "People"], "Admin"],
     [
       { ...treasurer, isAdmin: true },
-      ["All tickets", "New ticket", "My own tickets", "Members"],
+      ["All tickets", "New ticket", "My own tickets", "People"],
       "Admin and Treasurer",
     ],
   ])("the committee has the light one, with a menu (%o)", async (user, links, role) => {

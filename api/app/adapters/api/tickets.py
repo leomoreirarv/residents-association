@@ -13,12 +13,10 @@ from app.adapters.api.schemas import (
     HandlerTicketResponse,
     MessageRequest,
     ReceiptResponse,
-    ResponsibleRequest,
     SenderChangeResponse,
     SenderDetailResponse,
     SenderMessageResponse,
     SenderTicketResponse,
-    StatusRequest,
     TicketRequest,
 )
 from app.application.sort_tickets import SortTickets
@@ -153,12 +151,6 @@ def tickets_router(tickets: Tickets, sorting: SortTickets) -> APIRouter:
     def get_ticket(ticket_id: TicketId, user: CurrentUser) -> DetailAnswer:
         return detail(ticket_id, user)
 
-    def detail_if_visible(ticket_id: int, user: User) -> DetailAnswer | Response:
-        try:
-            return detail(ticket_id, user)
-        except TicketNotFound:
-            return Response(status_code=204)
-
     @router.patch(
         "/tickets/{ticket_id}",
         response_model=DetailAnswer,
@@ -168,21 +160,10 @@ def tickets_router(tickets: Tickets, sorting: SortTickets) -> APIRouter:
         ticket_id: TicketId, body: ChangeRequest, user: CurrentUser
     ) -> DetailAnswer | Response:
         tickets.change(ticket_id, user, body.status, body.responsible)
-        return detail_if_visible(ticket_id, user)
-
-    # The next two are for the page from before the dashboard. Remove them once no browser
-    # uses it any more.
-    @router.put("/tickets/{ticket_id}/status", response_model=DetailAnswer)
-    def put_status(ticket_id: TicketId, body: StatusRequest, user: CurrentUser) -> DetailAnswer:
-        tickets.change(ticket_id, user, status=body.status)
-        return detail(ticket_id, user)
-
-    @router.put("/tickets/{ticket_id}/responsible", response_model=DetailAnswer)
-    def put_responsible(
-        ticket_id: TicketId, body: ResponsibleRequest, user: CurrentUser
-    ) -> DetailAnswer | Response:
-        tickets.change(ticket_id, user, responsible=body.responsible)
-        return detail_if_visible(ticket_id, user)
+        try:
+            return detail(ticket_id, user)
+        except TicketNotFound:
+            return Response(status_code=204)
 
     @router.post("/tickets/{ticket_id}/messages", response_model=DetailAnswer)
     def post_message(ticket_id: TicketId, body: MessageRequest, user: CurrentUser) -> DetailAnswer:

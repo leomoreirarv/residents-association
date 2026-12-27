@@ -23,6 +23,7 @@ export type ErrorKind =
   | "daily_limit"
   | "not_allowed"
   | "not_found"
+  | "conflict"
   | "network"
   | "unknown";
 
@@ -55,8 +56,10 @@ export interface SavedTicketsClient {
 /** Port: the admin area. Every method returns the new list, and can throw TicketApiError. */
 export interface MembersClient {
   listMembers(): Promise<User[]>;
-  /** Adds the person, or changes the role of somebody on the list. */
-  saveMember(email: string, role: Role): Promise<User[]>;
+  /** "conflict" when the address is already on the list. Then nothing changes. */
+  addMember(email: string, role: Role): Promise<User[]>;
+  /** "not_found" when somebody has removed the person in the meantime. */
+  changeRole(email: string, role: Role): Promise<User[]>;
   removeMember(email: string): Promise<User[]>;
 }
 
@@ -73,6 +76,7 @@ function kindForStatus(status: number): ErrorKind {
   if (status === 401) return "logged_out";
   if (status === 403) return "not_allowed";
   if (status === 404) return "not_found";
+  if (status === 409) return "conflict";
   if (status === 422) return "invalid";
   return "unknown";
 }
@@ -268,7 +272,11 @@ export function createTicketClient({ baseUrl = "", fetchFn }: Options = {}): Api
       return toMembers(await request("/members"));
     },
 
-    async saveMember(email, role) {
+    async addMember(email, role) {
+      return toMembers(await request("/members", "POST", { email, role }));
+    },
+
+    async changeRole(email, role) {
       return toMembers(await request("/members", "PUT", { email, role }));
     },
 

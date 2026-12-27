@@ -17,11 +17,11 @@ interface Props extends ReplyProps {
 }
 
 export default function ReplyForm({ label, hint, text, onTextChange, onSend }: Props) {
-  const { busy, error, done, start, clearDone } = useAction();
+  const { busy, error, done, start, clear } = useAction();
 
   function change(next: string): void {
     onTextChange(next);
-    clearDone();
+    clear();
   }
 
   async function submit(event: FormEvent): Promise<void> {

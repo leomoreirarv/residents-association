@@ -24,8 +24,11 @@ export function useAction(messageFor: (cause: unknown) => string = ticketErrorMe
     }
   }
 
-  /** Call it when the person changes the form: "Reply sent." is about the text before. */
-  const clearDone = (): void => setDone(false);
+  /** Call it when the person changes the form: the message is about what was there before. */
+  function clear(): void {
+    setDone(false);
+    setError(undefined);
+  }
 
-  return { busy, error, done, start, clearDone };
+  return { busy, error, done, start, clear };
 }
