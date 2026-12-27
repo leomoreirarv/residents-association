@@ -1,9 +1,9 @@
 import type { CardType, Priority, Responsible, Role, Sentiment, TicketStatus } from "../types";
 
 const priorities: Record<Priority, string> = {
-  high: "High priority",
-  medium: "Medium priority",
-  low: "Low priority",
+  high: "High",
+  medium: "Medium",
+  low: "Low",
 };
 
 const sentiments: Record<Sentiment, string> = {
@@ -38,6 +38,14 @@ const statuses: Record<TicketStatus, string> = {
   rejected: "Rejected",
   closed: "Closed",
 };
+
+const keys = <T extends string>(labels: Record<T, string>): T[] => Object.keys(labels) as T[];
+
+/** Every value that exists, in the order that a filter shows them. */
+export const PRIORITIES = keys(priorities);
+export const SENTIMENTS = keys(sentiments);
+export const CARD_TYPES = keys(cardTypes);
+export const STATUSES = keys(statuses);
 
 export const priorityLabel = (value: Priority): string => priorities[value];
 export const sentimentLabel = (value: Sentiment): string => sentiments[value];

@@ -1,0 +1,317 @@
+/* The numbers of the tickets, as buttons that filter. */
+.counts {
+  display: flex;
+  flex-wrap: wrap;
+  /* The lines between the buttons are the background, which shows through the gap. */
+  gap: 1px;
+  overflow: hidden;
+  background: var(--border-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.counts__button {
+  flex: 1 1 104px;
+  padding: 8px 14px 6px;
+  background: var(--surface);
+  border: 0;
+  border-bottom: 3px solid var(--surface);
+  color: var(--text);
+  font: inherit;
+  line-height: 1.5;
+  text-align: left;
+  cursor: pointer;
+}
+.counts__button:hover {
+  background: var(--row-hover);
+}
+.counts__button[aria-pressed="true"] {
+  background: var(--accent-soft);
+  border-bottom-color: var(--accent);
+  color: var(--accent-text);
+}
+/* High contrast mode removes the fill and gives every line the same colour. */
+@media (forced-colors: active) {
+  .counts__button {
+    border-bottom-color: Canvas;
+  }
+  .counts__button[aria-pressed="true"] {
+    border: 3px solid Highlight;
+  }
+}
+/* The box cuts off what sticks out, so the focus line is inside. */
+.counts__button:focus-visible,
+.table-box :focus-visible {
+  outline-offset: -2px;
+}
+.counts__number {
+  display: block;
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.filters,
+.filters__more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+.filters__search {
+  flex: 1 1 220px;
+}
+
+.table-box {
+  /* Only scrolls when the text in the browser is very large. */
+  overflow-x: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.table a {
+  color: var(--link);
+  text-decoration: none;
+}
+.table a:hover {
+  text-decoration: underline;
+}
+.priority {
+  display: inline-flex;
+  align-items: center;
+  white-space: pre;
+}
+.priority__square {
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+  background: var(--priority-low);
+}
+.priority[data-priority="high"] {
+  color: var(--priority-high-text);
+  font-weight: 600;
+}
+.priority[data-priority="high"] .priority__square {
+  background: var(--priority-high);
+}
+.priority[data-priority="medium"] .priority__square {
+  background: var(--priority-medium);
+}
+
+.paging {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.paging__buttons {
+  display: flex;
+  gap: 8px;
+}
+
+@media (width >= 1080px) {
+  .filters__small,
+  .table__small {
+    display: none;
+  }
+  .table th {
+    padding: 0;
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+  }
+  .table th button {
+    width: 100%;
+    min-height: 40px;
+    padding: 0 8px;
+    background: none;
+    border: 0;
+    color: var(--text);
+    font: inherit;
+    font-weight: 600;
+    text-align: left;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  /* So that very large text cannot push the summary away. */
+  .table th:nth-child(2) button {
+    min-width: 200px;
+  }
+  .table th button:hover {
+    text-decoration: underline;
+  }
+  .table td {
+    height: 44px;
+    padding: 0 8px;
+    border-bottom: 1px solid var(--border-soft);
+    white-space: nowrap;
+  }
+  .table tbody tr:last-child td {
+    border-bottom: 0;
+  }
+  .table tbody tr:hover {
+    background: var(--row-hover);
+  }
+  /* Takes the free space. Without max-width, a long summary would make the table wider. */
+  .table .table__summary {
+    width: 100%;
+    max-width: 0;
+  }
+  .table .table__summary a {
+    display: block;
+    overflow: hidden;
+    line-height: 44px;
+    text-overflow: ellipsis;
+  }
+  .table .table__resident {
+    max-width: 150px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+/* Every row becomes a block: the summary on top, the rest below it. */
+@media (width < 1080px) {
+  .counts__button {
+    display: flex;
+    flex: 1 1 140px;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+  }
+  .counts__number {
+    font-size: 1rem;
+  }
+  .filters__search,
+  .filters__small.field {
+    flex: 1 1 200px;
+  }
+  .filters__more {
+    flex-basis: 100%;
+  }
+  .filters__more[data-open="false"] {
+    display: none;
+  }
+  .filters__more .field {
+    flex: 1 1 130px;
+  }
+  .table,
+  .table tbody {
+    display: block;
+  }
+  .table thead {
+    display: none;
+  }
+  .table tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 16px;
+    padding: 8px 16px 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  .table tr:last-child {
+    border-bottom: 0;
+  }
+  .table td {
+    padding: 0;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+  .table .table__summary {
+    order: -1;
+    flex-basis: 100%;
+  }
+  .table .table__summary a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    font-size: 1rem;
+    font-weight: 600;
+  }
+}
+
+/* One ticket. */
+.ticket {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+@media (width >= 1080px) {
+  .ticket {
+    grid-template: auto 1fr / minmax(0, 1fr) 300px;
+  }
+  .ticket__side {
+    grid-area: 1 / 2 / span 2;
+  }
+  .ticket__history {
+    grid-area: 2 / 1;
+  }
+}
+.facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px 16px;
+  margin: 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-soft);
+  line-height: 1.5;
+}
+.facts dt {
+  color: var(--muted);
+}
+.facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.history {
+  margin: 0;
+  padding: 0;
+  border-bottom: 1px solid var(--border-soft);
+  list-style: none;
+}
+.history__entry {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
+  gap: 2px 16px;
+  padding: 12px 0;
+  border-top: 1px solid var(--border-soft);
+  line-height: 1.5;
+}
+.history__entry time {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.history__line {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.history__line strong {
+  font-weight: 600;
+}
+@media (width < 480px) {
+  .history__entry {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The look of a status helps to find it. The word says it all. */
+.app--committee .status {
+  border-radius: 3px;
+}
+.app--committee .status[data-status="new"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--main-text);
+}
+.app--committee .status[data-status="postponed"] {
+  background: none;
+}

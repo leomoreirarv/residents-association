@@ -117,9 +117,9 @@ function AddForm({ members, onAdd }: AddFormProps) {
 
   return (
     <form className="panel" onSubmit={submit}>
-      <h2 className="title">Add a member</h2>
+      <h2 className="panel__title">Add a member</h2>
       <p className="hint">They log in with this Google address.</p>
-      <label className="members__field">
+      <label className="field">
         Email address
         <input
           className="select"
@@ -131,7 +131,7 @@ function AddForm({ members, onAdd }: AddFormProps) {
           onChange={(event) => setEmail(event.target.value)}
         />
       </label>
-      <label className="members__field">
+      <label className="field">
         Role
         <select
           className="select"

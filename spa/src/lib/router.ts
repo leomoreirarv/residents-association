@@ -4,6 +4,7 @@ import { useSyncExternalStore } from "react";
 export type Route =
   | { page: "new" }
   | { page: "tickets" }
+  | { page: "mine" }
   | { page: "ticket"; id: number }
   | { page: "people" }
   | { page: "unknown" };
@@ -11,6 +12,7 @@ export type Route =
 export function toRoute(path: string): Route {
   if (path === "/") return { page: "new" };
   if (path === "/tickets") return { page: "tickets" };
+  if (path === "/my-tickets") return { page: "mine" };
   if (path === "/people") return { page: "people" };
   const ticket = /^\/tickets\/([1-9]\d{0,14})$/.exec(path);
   return ticket ? { page: "ticket", id: Number(ticket[1]) } : { page: "unknown" };
@@ -42,14 +44,17 @@ function subscribe(listener: () => void): () => void {
 /** False until somebody follows a link. Before that, the browser decides about the focus. */
 export const hasMoved = (): boolean => moved;
 
-/** Opens a page of the app without loading everything again. */
-export function navigate(path: string): void {
+/** Opens a page of the app without loading everything again. Returns the number of the visit. */
+export function navigate(address: string): number {
   // The number makes each visit different, so a click on the current page opens it fresh.
-  const state = { visit: Date.now() };
+  const visit = Date.now();
+  const state = { visit };
+  const { pathname, search } = window.location;
   // Like a normal link: the same address gives no second step for the Back button.
-  if (path === window.location.pathname) window.history.replaceState(state, "", path);
-  else window.history.pushState(state, "", path);
+  if (address === pathname + search) window.history.replaceState(state, "", address);
+  else window.history.pushState(state, "", address);
   changed();
+  return visit;
 }
 
 /** Replaces the current page, so Back does not return to it. Without a visit, like a typed address. */
@@ -58,8 +63,16 @@ export function replacePage(path: string): void {
   update();
 }
 
+/** Changes what is after "?" and stays on the page. Addresses end up in logs: no personal data. */
+export function replaceQuery(query: string): void {
+  window.history.replaceState(window.history.state, "", window.location.pathname + query);
+  update();
+}
+
 interface Address {
   path: string;
+  /** With its "?", or empty. */
+  query: string;
   /** 0 when the address was typed, or opened from outside. A reload keeps the number. */
   visit: number;
 }
@@ -67,8 +80,10 @@ interface Address {
 export function useAddress(): Address {
   const value = useSyncExternalStore(subscribe, () => {
     const state = window.history.state as { visit?: number } | null;
-    return `${state?.visit ?? 0} ${window.location.pathname}`;
+    // One text, because React compares it to find out if something changed.
+    return `${state?.visit ?? 0} ${window.location.pathname} ${window.location.search}`;
   });
-  const space = value.indexOf(" ");
-  return { visit: Number(value.slice(0, space)), path: value.slice(space + 1) };
+  // The browser writes a space in an address as %20.
+  const [visit, path, query] = value.split(" ");
+  return { visit: Number(visit), path, query };
 }

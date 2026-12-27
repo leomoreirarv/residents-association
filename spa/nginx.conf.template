@@ -31,6 +31,8 @@ server {
     client_max_body_size 16k;
 
     gzip on;
+    # Fly's proxy adds a Via header. Without this, nginx does not compress such requests.
+    gzip_proxied any;
     gzip_types text/css application/javascript application/json image/svg+xml;
 
     # Health check for Fly. No data.

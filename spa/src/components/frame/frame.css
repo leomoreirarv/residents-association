@@ -1,0 +1,162 @@
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.account {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  line-height: 1.5;
+}
+.account__person {
+  margin: 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.resident-header {
+  display: grid;
+  gap: 16px;
+}
+.resident-header .account {
+  justify-content: flex-end;
+  font-size: 0.85rem;
+}
+.resident-header__name {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  font-size: 1.6rem;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+.resident-header__logo {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 5px;
+  background: var(--main);
+}
+.resident-header [aria-current] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+/* The menu is dark in a light theme, so it has its own values for what is inside. */
+.menu {
+  --text: var(--menu-text);
+  --muted: var(--menu-muted);
+  --border: var(--menu-button-line);
+  --error: var(--menu-error);
+  background: var(--menu);
+  color: var(--menu-text);
+}
+.menu .button:hover {
+  border-color: var(--menu-text);
+}
+.menu :focus-visible {
+  outline-color: var(--menu-text);
+}
+.menu__skip {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  min-height: var(--control);
+  padding: 0 14px;
+  background: var(--menu);
+  color: var(--menu-text);
+}
+.menu__skip:not(:focus) {
+  clip-path: inset(50%);
+}
+.menu__inside {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  padding: 12px 28px;
+}
+.menu__name {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.menu .links {
+  flex: 1 1 auto;
+  gap: 4px;
+}
+.menu .links a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px 0 9px;
+  border-left: 3px solid var(--menu);
+  border-radius: var(--radius);
+  color: var(--menu-text);
+  text-decoration: none;
+}
+.menu .links a:hover {
+  text-decoration: underline;
+}
+/* The fill alone is too close to the colour of the menu, so there is a line too. */
+.menu .links [aria-current] {
+  background: var(--accent);
+  border-left-color: var(--menu-text);
+}
+.account__person strong {
+  color: var(--text);
+  font-weight: 600;
+}
+@media (width < 1080px) {
+  .menu__inside {
+    padding: 12px 16px;
+  }
+}
+@media (width >= 1280px) {
+  /* As high as the screen and always visible, so "Log out" is not below a long page. */
+  .menu__inside {
+    position: sticky;
+    top: 0;
+    flex-flow: column;
+    align-items: stretch;
+    gap: 16px;
+    height: 100vh;
+    padding: 20px 12px;
+    overflow-y: auto;
+  }
+  .menu__name {
+    padding: 0 12px;
+  }
+  .menu .links {
+    flex: none;
+    flex-direction: column;
+  }
+  .menu .account {
+    display: grid;
+    gap: 12px;
+    margin-top: auto;
+    padding: 16px 12px 0;
+    border-top: 1px solid var(--menu-line);
+  }
+  .menu .account__person > * {
+    display: block;
+  }
+}
+/* High contrast mode removes the fill and picks its own line colours. */
+@media (forced-colors: active) {
+  .menu .links a {
+    border-left-color: Canvas;
+  }
+  .menu .links [aria-current],
+  .resident-header [aria-current] {
+    border: 3px solid Highlight;
+  }
+}

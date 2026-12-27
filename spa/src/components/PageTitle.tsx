@@ -27,7 +27,7 @@ export default function PageTitle({ title, className = "title", focus = false, c
 
   return (
     <h1 ref={heading} tabIndex={-1} className={className}>
-      {children ?? title}
+      {children || title}
     </h1>
   );
 }

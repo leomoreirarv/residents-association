@@ -1,19 +1,19 @@
 import { statusLabel } from "../../lib/labels";
 import type { SenderDetail } from "../../types";
-import ReplyForm from "./ReplyForm";
-import Timeline, { type Entry } from "./Timeline";
+import ReplyForm, { type ReplyProps } from "./ReplyForm";
+import Timeline, { byTime, type Entry } from "./Timeline";
 
 interface Props {
   detail: SenderDetail;
-  onReply: (text: string) => Promise<void>;
+  reply: ReplyProps;
 }
 
 /** What the person who sent the ticket sees: only "You" and "Committee". */
-export default function SenderTicketView({ detail, onReply }: Props) {
+export default function SenderTicketView({ detail, reply }: Props) {
   return (
     <>
       <Timeline entries={toEntries(detail)} />
-      <ReplyForm onSend={onReply} />
+      <ReplyForm {...reply} label="Write a reply" />
     </>
   );
 }
@@ -33,6 +33,6 @@ function toEntries({ ticket, messages, changes }: SenderDetail): Entry[] {
   );
   return [
     { who: names.you, what: "sent the ticket", at: ticket.createdAt, text: ticket.text },
-    ...[...replies, ...statuses].sort((a, b) => Date.parse(a.at) - Date.parse(b.at)),
+    ...byTime([...replies, ...statuses]),
   ];
 }

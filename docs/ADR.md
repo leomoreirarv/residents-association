@@ -36,6 +36,8 @@ An ADR (Architecture Decision Record) says what we decided, why, and what it cos
 | [018](#adr-018-save-a-ticket-first-sort-it-after-the-answer) | Save a ticket first, sort it after the answer | Accepted, not merged yet |
 | [019](#adr-019-the-sender-gets-a-different-answer-than-the-committee) | The sender gets a different answer than the committee | Accepted, not merged yet |
 | [020](#adr-020-real-addresses-and-the-api-under-api) | Real addresses, and the API under /api | Accepted, not merged yet |
+| [021](#adr-021-filter-the-list-in-the-browser-and-keep-the-filters-in-the-address) | Filter the list in the browser, and keep the filters in the address | Accepted, not merged yet |
+| [022](#adr-022-one-call-changes-the-status-and-the-role) | One call changes the status and the role | Accepted, not merged yet |
 
 Still open: [how long to keep tickets](#not-decided-yet).
 
@@ -428,6 +430,50 @@ The two kinds are separate classes without a shared base class.
 - nginx forwards only the paths on its list. A new API path must be added there.
 - For the committee, a typed `/` goes to their tickets. The link "New ticket" opens the form.
 - A tab that was open during the deploy must be loaded again.
+
+## ADR-021: Filter the list in the browser, and keep the filters in the address
+
+- **Date:** 2026-12-27
+- **Status:** Accepted, not merged yet
+
+**Context:** The committee needs to search, filter, sort and page through its tickets. There are at most 70 houses, but the number of tickets grows, because nothing deletes them. The API answers with the whole list today.
+
+**Decision:** The API still sends every ticket the person may see, and the page does the rest. The filters, the order and the page number are in the address, such as `/tickets?status=acting&priority=high`. So "Back" from a ticket and a reload keep them.
+
+**The search text is never in the address.** It can be an email address, and addresses end up in the logs of nginx and in the browser history. The page keeps it in memory. It is still there after a look at a ticket, and gone after a reload or a log out.
+
+We measured 5,000 made-up tickets of about 390 characters, with a fake API answer in Chromium on a server:
+
+| What | Result |
+| --- | --- |
+| Size of the answer | 4.1 MB, about 1.1 MB after nginx compresses it |
+| Time in the API | 0.1 s |
+| From the answer to the table | below 0.1 s, and 0.3 s with a processor 4 times slower |
+| Sorting, or one letter in the search | about 15 ms, and 65 ms with the slower processor |
+
+**Alternative not chosen:** filter in the API. It needs a query for each filter, a second one for the counts, and a call for each letter in the search. That is a lot of code for a list that a browser filters in 15 ms.
+
+**Consequences:**
+
+- **The limit is about 5,000 tickets.** The download is the slow part: 1.1 MB takes some seconds on a slow phone, for each visit of the list. When an admin has more tickets than that, move the filters to the API, or delete old tickets first. The first step is to leave the long text out of the list.
+- The search also finds words in the original text, with no search index.
+- A link to a filtered list works for a colleague, but each person sees only their own tickets.
+
+## ADR-022: One call changes the status and the role
+
+- **Date:** 2026-12-27
+- **Status:** Accepted, not merged yet
+
+**Context:** The ticket page has one "Save changes" button for the status and the responsible role. The API had one call for each. If the second one fails, half of the change is saved. And after sending the ticket on, the person may not change the status any more.
+
+**Decision:** `PATCH /tickets/{id}` takes `status`, `responsible`, or both. The API saves the new values and their history entries in one transaction. The page sends only the values that are different, so it never puts back a value that somebody else changed in the meantime.
+
+**Alternative not chosen:** two calls, with a message when the second one fails. The person must then understand and repair a half change.
+
+**Consequences:**
+
+- Everything is saved, or nothing.
+- The two old calls, `PUT .../status` and `PUT .../responsible`, stay until no browser uses the old page any more. So the API can be deployed before the SPA.
 
 ---
 

@@ -12,9 +12,9 @@ import {
 
 describe("labels", () => {
   it("names the priorities", () => {
-    expect(priorityLabel("high")).toBe("High priority");
-    expect(priorityLabel("medium")).toBe("Medium priority");
-    expect(priorityLabel("low")).toBe("Low priority");
+    expect(priorityLabel("high")).toBe("High");
+    expect(priorityLabel("medium")).toBe("Medium");
+    expect(priorityLabel("low")).toBe("Low");
   });
 
   it("names the sentiments: low is negative, high is positive", () => {

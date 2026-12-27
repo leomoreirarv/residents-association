@@ -72,22 +72,27 @@ class Tickets:
             history = [change for change in history if change.kind is ChangeKind.STATUS]
         return OpenTicket(ticket, self._store.messages(ticket_id), history)
 
-    def set_status(self, ticket_id: int, status: TicketStatus, user: User) -> None:
+    def change(
+        self,
+        ticket_id: int,
+        user: User,
+        status: TicketStatus | None = None,
+        responsible: Responsible | None = None,
+    ) -> None:
+        """A new status, another role, or both. None leaves a value as it is.
+
+        After sending a ticket to another role, the user may not see it any more.
+        """
         ticket = self._visible(ticket_id, user)
-        if not can(user, Action.CHANGE_STATUS, ticket):
+        if status and not can(user, Action.CHANGE_STATUS, ticket):
             raise NotAllowed("You cannot change the status of this ticket.")
+        if responsible and not can(user, Action.FORWARD, ticket):
+            raise NotAllowed("You cannot send this ticket to another role.")
         if status is TicketStatus.NEW:
             raise InvalidStatus("A ticket cannot go back to new.")
+        # Both changes are signed the same way. Only a reply can be signed as the sender.
         author = sign(user, Action.CHANGE_STATUS, ticket)
-        self._store.set_status(ticket_id, status, author, self._now())
-
-    def forward(self, ticket_id: int, responsible: Responsible, user: User) -> None:
-        """Sends the ticket to another role. After this, the user may not see it any more."""
-        ticket = self._visible(ticket_id, user)
-        if not can(user, Action.FORWARD, ticket):
-            raise NotAllowed("You cannot send this ticket to another role.")
-        author = sign(user, Action.FORWARD, ticket)
-        self._store.set_responsible(ticket_id, responsible, author, self._now())
+        self._store.change(ticket_id, author, self._now(), status, responsible)
 
     def reply(self, ticket_id: int, text: str, user: User) -> None:
         ticket = self._visible(ticket_id, user)

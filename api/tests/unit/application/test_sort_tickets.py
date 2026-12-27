@@ -153,7 +153,7 @@ def test_a_late_answer_fills_the_rest_but_keeps_the_role_of_the_admin(store, sor
     ticket = store.add("ben@example.com", "Water!", NOW)
 
     def admin_is_faster():
-        store.set_responsible(ticket.id, Responsible.SECRETARY, ADMIN, NOW)
+        store.change(ticket.id, ADMIN, NOW, responsible=Responsible.SECRETARY)
 
     model.during_call = admin_is_faster
     sorting.sort(ticket.id)

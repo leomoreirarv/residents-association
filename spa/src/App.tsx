@@ -1,14 +1,19 @@
-import { Fragment, useLayoutEffect, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useLayoutEffect, useState, type ReactNode } from "react";
 import type { ApiClient } from "./api/ticketClient";
 import type { Session } from "./components/AuthGate";
-import Link from "./components/Link";
+import CommitteeTicketsPage from "./components/committee/CommitteeTicketsPage";
+import type { PageLink } from "./components/frame/PageLinks";
+import ResidentHeader from "./components/frame/ResidentHeader";
+import SideMenu from "./components/frame/SideMenu";
 import MembersPage from "./components/members/MembersPage";
-import PageTitle, { APP_NAME } from "./components/PageTitle";
+import PageTitle from "./components/PageTitle";
+import MyTicketsPage from "./components/tickets/MyTicketsPage";
 import NewTicketPage from "./components/tickets/NewTicketPage";
 import TicketPage from "./components/tickets/TicketPage";
-import TicketsPage from "./components/tickets/TicketsPage";
 import { handlesTickets } from "./lib/roles";
-import { replacePage, toRoute, useAddress } from "./lib/router";
+import { navigate, replacePage, toRoute, useAddress, type Route } from "./lib/router";
+import { useTheme, type Theme } from "./lib/theme";
+import type { TicketDetail } from "./types";
 import "./App.css";
 
 interface Props extends Session {
@@ -16,75 +21,135 @@ interface Props extends Session {
   client: ApiClient;
 }
 
-export default function App({ client, user, onSessionEnded, onUserChanged }: Props) {
-  const address = useAddress();
-  const { visit } = address;
+export default function App({ client, user, onSessionEnded, onUserChanged, ...session }: Props) {
+  const { path: typedPath, query, visit } = useAddress();
   const [draft, setDraft] = useState("");
+  // Replies that are not sent, by ticket number. Like the draft, a log out clears them.
+  const [replies, setReplies] = useState<Record<number, string>>({});
+  const [search, setSearch] = useState("");
   const shared = { client, onSessionEnded };
   const committee = handlesTickets(user);
   // The committee starts on its tickets. "New ticket" has a visit, so it still opens the form.
-  const startOnTickets = committee && address.path === "/" && !visit;
+  const startOnTickets = committee && typedPath === "/" && !visit;
   // Used at once, so the form never shows and the title keeps its focus.
-  const path = startOnTickets ? "/tickets" : address.path;
+  const path = startOnTickets ? "/tickets" : typedPath;
+  const route = toRoute(path);
   useLayoutEffect(() => {
     if (startOnTickets) replacePage("/tickets");
   }, [startOnTickets]);
 
-  const ticketsLabel = user.isAdmin ? "All tickets" : committee ? "Tickets" : "My tickets";
-  const tabs: [string, string][] = [
-    ["/", "New ticket"],
-    ["/tickets", ticketsLabel],
-  ];
-  if (committee) tabs.reverse();
-  if (user.isAdmin) tabs.push(["/people", "Members"]);
+  // The filters of the last list, so that "Back to tickets" returns to the same tickets.
+  const [listQuery, setListQuery] = useState("");
+  if (route.page === "tickets" && query !== listQuery) setListQuery(query);
+
+  // For one ticket, the answer of the API decides. Until then, the theme stays as it is.
+  const [theme, setTheme] = useState<Theme>(committee ? "committee" : "resident");
+  const next = !committee ? "resident" : (themeOf(route) ?? theme);
+  if (next !== theme) setTheme(next);
+  useTheme(next);
+  const onView = useCallback((view: TicketDetail["view"]) => {
+    setTheme(view === "handler" ? "committee" : "resident");
+  }, []);
+
+  // Belongs to one visit of the list, and is gone after it.
+  const [notice, setNotice] = useState<{ text: string; visit: number }>();
+  if (notice && notice.visit !== visit) setNotice(undefined);
+
+  /** The ticket went to another role, and this person cannot work on it any more. */
+  function leaveTicket(text: string): void {
+    setNotice({ text, visit: navigate(`/tickets${listQuery}`) });
+  }
+
+  const myTickets = committee ? "My own tickets" : "My tickets";
 
   function page(): ReactNode {
-    const route = toRoute(path);
-    if (route.page === "new") {
-      return <NewTicketPage {...shared} text={draft} onTextChange={setDraft} />;
+    switch (route.page) {
+      case "new":
+        return <NewTicketPage {...shared} text={draft} onTextChange={setDraft} />;
+      case "mine":
+        return <MyTicketsPage {...shared} title={myTickets} />;
+      case "tickets":
+        if (!committee) return <MyTicketsPage {...shared} title={myTickets} />;
+        return (
+          <CommitteeTicketsPage
+            {...shared}
+            user={user}
+            query={query}
+            search={search}
+            onSearch={setSearch}
+            notice={notice?.text}
+          />
+        );
+      case "ticket":
+        return (
+          <TicketPage
+            {...shared}
+            id={route.id}
+            isAdmin={user.isAdmin}
+            listHref={`/tickets${listQuery}`}
+            replyText={replies[route.id] ?? ""}
+            onReplyChange={(text) => setReplies((all) => ({ ...all, [route.id]: text }))}
+            onView={onView}
+            onLeave={leaveTicket}
+          />
+        );
+      case "people":
+        if (!user.isAdmin) return <NotFoundPage />;
+        return <MembersPage {...shared} ownEmail={user.email} onOwnRoleChanged={onUserChanged} />;
+      default:
+        return <NotFoundPage />;
     }
-    if (route.page === "tickets") {
-      return <TicketsPage {...shared} title={ticketsLabel} committee={committee} />;
-    }
-    if (route.page === "ticket") return <TicketPage {...shared} id={route.id} />;
-    if (route.page === "people" && user.isAdmin) {
-      return <MembersPage {...shared} ownEmail={user.email} onOwnRoleChanged={onUserChanged} />;
-    }
-    return <NotFoundPage />;
   }
 
-  function current(tab: string): "page" | "true" | undefined {
-    if (path === tab) return "page";
-    // One ticket belongs to the tab, but it is not the page of the tab.
-    return tab === "/tickets" && path.startsWith("/tickets/") ? "true" : undefined;
+  // One ticket belongs to a list, but it is not the page of the list.
+  const list = committee && next === "resident" ? "/my-tickets" : "/tickets";
+  function link(href: string, label: string): PageLink {
+    const inside = route.page === "ticket" && href === list;
+    return { href, label, current: href === path ? "page" : inside ? "true" : undefined };
   }
+  const newTicket = link("/", "New ticket");
+  // From the menu, the list starts without filters. The search is one of them.
+  const allTickets = (label: string) => ({
+    ...link("/tickets", label),
+    onOpen: () => setSearch(""),
+  });
+
+  const menuLinks = [
+    allTickets(user.isAdmin ? "All tickets" : "Tickets"),
+    newTicket,
+    link("/my-tickets", myTickets),
+    ...(user.isAdmin ? [link("/people", "Members")] : []),
+  ];
+  const residentLinks = committee
+    ? [newTicket, link("/my-tickets", myTickets), allTickets("Committee tickets")]
+    : [newTicket, link("/tickets", myTickets)];
 
   return (
-    <main className="app">
-      <header className="app__header">
-        <p className="app__name">
-          <span className="app__logo" aria-hidden="true"></span>
-          {APP_NAME}
-        </p>
-        <nav className="app__nav" aria-label="Pages">
-          {tabs.map(([href, label]) => (
-            <Link key={href} href={href} className="button" aria-current={current(href)}>
-              {label}
-            </Link>
-          ))}
-        </nav>
-      </header>
-      {/* The key opens every visit fresh: a list is up to date, and "New ticket" is a new form. */}
-      <Fragment key={`${visit} ${path}`}>{page()}</Fragment>
-    </main>
+    <div className={`app app--${next}`}>
+      {next === "committee" ? (
+        <SideMenu {...session} user={user} links={menuLinks} />
+      ) : (
+        <ResidentHeader {...session} user={user} links={residentLinks} />
+      )}
+      <main id="content" className="app__content">
+        {/* The key opens every visit fresh: a list is up to date, and "New ticket" is a new form. */}
+        <Fragment key={`${visit} ${path}`}>{page()}</Fragment>
+      </main>
+    </div>
   );
+}
+
+/** The theme of a page, for the committee. undefined for one ticket: it can be either. */
+function themeOf({ page }: Route): Theme | undefined {
+  if (page === "ticket") return undefined;
+  return page === "new" || page === "mine" ? "resident" : "committee";
 }
 
 function NotFoundPage() {
   return (
     <div className="page">
       <PageTitle title="Page not found" />
-      <p>There is no page at this address. Choose one at the top.</p>
+      <p>There is no page at this address. Choose one of the links.</p>
     </div>
   );
 }

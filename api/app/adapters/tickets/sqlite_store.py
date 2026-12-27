@@ -256,34 +256,34 @@ class SqliteTicketStore:
             rows = db.execute(SELECT + where + "ORDER BY id DESC", values).fetchall()
         return [to_ticket(row) for row in rows]
 
-    def set_status(
-        self, ticket_id: int, status: TicketStatus, author: Author, now: datetime
+    def change(
+        self,
+        ticket_id: int,
+        author: Author,
+        now: datetime,
+        status: TicketStatus | None = None,
+        responsible: Responsible | None = None,
     ) -> None:
         with connect(self._path) as db:
-            # Locks the file before reading, so the old value in the history is always right.
+            # Locks the file before reading, so the old values in the history are always right.
             db.execute("BEGIN IMMEDIATE")
-            (old,) = db.execute("SELECT status FROM tickets WHERE id = ?", (ticket_id,)).fetchone()
-            if old == status:
-                return
-            db.execute(
-                "UPDATE tickets SET status = ?, updated_at = ? WHERE id = ?",
-                (status, now.isoformat(), ticket_id),
-            )
-            add_change(db, ticket_id, Change(author, ChangeKind.STATUS, old, status, now))
-
-    def set_responsible(
-        self, ticket_id: int, responsible: Responsible, author: Author, now: datetime
-    ) -> None:
-        with connect(self._path) as db:
-            db.execute("BEGIN IMMEDIATE")  # see set_status
-            (old,) = db.execute(
-                "SELECT responsible FROM tickets WHERE id = ?", (ticket_id,)
+            old_status, old_role = db.execute(
+                "SELECT status, responsible FROM tickets WHERE id = ?", (ticket_id,)
             ).fetchone()
-            if old == responsible:
-                return
-            db.execute("UPDATE tickets SET responsible = ? WHERE id = ?", (responsible, ticket_id))
-            old = old or NOT_SORTED
-            add_change(db, ticket_id, Change(author, ChangeKind.RESPONSIBLE, old, responsible, now))
+            if status and status != old_status:
+                db.execute(
+                    "UPDATE tickets SET status = ?, updated_at = ? WHERE id = ?",
+                    (status, now.isoformat(), ticket_id),
+                )
+                change = Change(author, ChangeKind.STATUS, old_status, status, now)
+                add_change(db, ticket_id, change)
+            if responsible and responsible != old_role:
+                db.execute(
+                    "UPDATE tickets SET responsible = ? WHERE id = ?", (responsible, ticket_id)
+                )
+                old = old_role or NOT_SORTED
+                change = Change(author, ChangeKind.RESPONSIBLE, old, responsible, now)
+                add_change(db, ticket_id, change)
 
     def history(self, ticket_id: int) -> list[Change]:
         with connect(self._path) as db:

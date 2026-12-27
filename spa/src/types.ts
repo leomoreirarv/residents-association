@@ -31,6 +31,12 @@ export type TicketStatus =
   | "rejected"
   | "closed";
 
+/** What the committee can change on a ticket. A missing value stays as it is. */
+export interface TicketChange {
+  status?: TicketStatus;
+  responsible?: Responsible;
+}
+
 /** The answer to a new ticket. The page shows the message as it is. */
 export interface Receipt {
   id: number;
@@ -86,10 +92,15 @@ export interface HandlerMessage {
   createdAt: string;
 }
 
+/** A new status, or sent to another role. */
+export type HandlerChange = Pick<HandlerMessage, "author" | "mine" | "createdAt"> &
+  ({ kind: "status"; value: TicketStatus } | { kind: "responsible"; value: Responsible });
+
 export interface HandlerDetail {
   view: "handler";
   ticket: HandlerTicket;
   messages: HandlerMessage[];
+  changes: HandlerChange[];
 }
 
 export type TicketDetail = SenderDetail | HandlerDetail;

@@ -1,5 +1,5 @@
 import type { ComponentType } from "react";
-import type { CardType, TicketResult } from "../../types";
+import type { CardType, HandlerTicket } from "../../types";
 import ComplaintCard from "./ComplaintCard";
 import GeneralCard from "./GeneralCard";
 import QuestionCard from "./QuestionCard";
@@ -8,7 +8,7 @@ import UrgentCard from "./UrgentCard";
 
 /**
  * The menu of cards. The model only picks a key (card_type). It never builds a card.
- * To add a card: add the type in types.ts and ticketClient.ts, then add a line here.
+ * To add a card: add the type in types.ts and labels.ts, then add a line here.
  */
 export const cardComponents: Record<CardType, ComponentType<CardProps>> = {
   urgent: UrgentCard,
@@ -17,15 +17,19 @@ export const cardComponents: Record<CardType, ComponentType<CardProps>> = {
   general: GeneralCard,
 };
 
-type TicketCardProps = Omit<CardProps, "result"> & { result: TicketResult | null };
-
-/** Picks the card for the result. The API client lets no unknown card_type through. */
-export function TicketCard({ result, responsible }: TicketCardProps) {
+/** Picks the card for the ticket. The API client lets no unknown card_type through. */
+export function TicketCard({ ticket }: { ticket: HandlerTicket }) {
+  const { result, responsible, text } = ticket;
   if (!result) {
     return (
-      <TicketCardShell result={null} responsible={responsible} type="none" title="Not sorted" />
+      <TicketCardShell
+        type="none"
+        title={responsible ? "Not sorted" : "Not sorted: choose who is responsible"}
+        summary="The AI has not sorted this ticket."
+        text={text}
+      />
     );
   }
   const Card = cardComponents[result.cardType];
-  return <Card result={result} responsible={responsible} />;
+  return <Card summary={result.summary} text={text} />;
 }

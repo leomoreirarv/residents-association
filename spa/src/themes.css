@@ -1,0 +1,116 @@
+/*
+ * The two themes. Both have the same variables, so one component works in both.
+ * lib/theme.ts picks one. What each variable is for is in docs/DESIGN.md.
+ */
+:root {
+  color-scheme: dark;
+  --bg: #0b0d12;
+  --glow: radial-gradient(900px 500px at 50% -10%, rgba(139, 155, 255, 0.12), transparent 70%);
+  --surface: #12151d;
+  --border: #232838;
+  /* Around fields: 3:1 against the background, so everybody can find them. */
+  --field-line: #69718a;
+  --text: #e7e9ee;
+  --muted: #8b93a7;
+  --link: #aab6ff;
+  --accent: #8b9bff;
+  --accent-2: #c28bff;
+  --accent-soft: rgba(139, 155, 255, 0.12);
+  --accent-line: rgba(139, 155, 255, 0.3);
+  --accent-text: var(--text);
+  --error: #ff9b9b;
+  --ok-bg: none;
+  --ok-border: 0;
+  --ok-text: var(--muted);
+  --ok-padding: 0;
+
+  --main: linear-gradient(135deg, var(--accent), var(--accent-2));
+  --main-hover: linear-gradient(135deg, #9aa8ff, #ca9bff);
+  --main-text: #0b0d12;
+  --main-focus: var(--text);
+
+  --size: 1rem;
+  --size-title: 1.3rem;
+  --size-written: 1rem;
+  --size-field: 1rem;
+  --size-hint: 0.85rem;
+  --size-meta: 0.8rem;
+
+  --control: 44px;
+  --gap: 24px;
+  --padding-box: 14px;
+  --radius: 16px;
+  --radius-main: 10px;
+  --radius-small: 8px;
+}
+
+:root[data-theme="committee"] {
+  color-scheme: light;
+  --bg: #f7f8fa;
+  --glow: none;
+  --surface: #ffffff;
+  --surface-2: #eef0f4;
+  --row-hover: #f4f5fd;
+  --border: #c3c9d4;
+  --border-soft: #e4e7ec;
+  --field-line: #7a8496;
+  --text: #1a2130;
+  --muted: #515b6d;
+  --link: #2e3aa3;
+  --accent: #3b49c4;
+  --accent-strong: #2e3aa3;
+  --accent-soft: #e6e9fb;
+  --accent-line: #aab2ea;
+  --accent-text: #252f8a;
+  --error: #a3211a;
+  --ok-bg: #e3f1e8;
+  --ok-border: 1px solid #9ccbad;
+  --ok-text: #14532d;
+  --ok-padding: 8px 12px;
+
+  --menu: #1f2447;
+  --menu-text: #ffffff;
+  --menu-muted: #c4c9ec;
+  --menu-line: #434a7d;
+  --menu-button-line: #8d95cf;
+  --menu-error: #ffc2bd;
+
+  --urgent: #8f1d18;
+  --urgent-soft: #fbe3e1;
+  --complaint: #6b4200;
+  --complaint-soft: #fdeccd;
+  --question: #2e3aa3;
+  --question-soft: #e6e9fb;
+  --general: #155041;
+  --general-soft: #e3f1ec;
+  --priority-high: #c62f26;
+  --priority-high-text: #a3211a;
+  --priority-medium: #b87400;
+  --priority-low: #7a8496;
+
+  --main: var(--accent);
+  --main-hover: var(--accent-strong);
+  --main-text: #ffffff;
+  --main-focus: var(--accent);
+
+  --size: 0.875rem;
+  --size-title: 1.5rem;
+  --size-written: 0.95rem;
+  --size-field: 0.875rem;
+  --size-hint: 0.875rem;
+  --size-meta: 0.875rem;
+
+  --control: 40px;
+  --gap: 16px;
+  --padding-box: 10px;
+  --radius: 4px;
+  --radius-main: 4px;
+  --radius-small: 4px;
+}
+/* For a finger, and the size of text that stops an iPhone from zooming in. */
+@media (width < 1080px), (pointer: coarse) {
+  :root[data-theme="committee"] {
+    --control: 44px;
+    --size-field: 1rem;
+  }
+}

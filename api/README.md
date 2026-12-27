@@ -62,12 +62,11 @@ After the answer, the model sorts the ticket. If that fails, or the daily tokens
 | `GET /tickets` | The list, newest first | Resident: their own. Committee: sent to their role, plus their own. Admin: all. |
 | `GET /tickets/{id}` | One ticket with its messages and its history | The same |
 | `POST /tickets/{id}/messages` | Reply, `{"text": "..."}` | The same |
-| `PUT /tickets/{id}/status` | Change the status, `{"status": "acting"}` | Admin, or the role the ticket was sent to |
-| `PUT /tickets/{id}/responsible` | Send it to another role, `{"responsible": "treasurer"}` | The same as the status |
+| `PATCH /tickets/{id}` | Change the status, send it to another role, or both: `{"status": "acting", "responsible": "treasurer"}` | Admin, or the role the ticket was sent to |
 
 Statuses: `new` (set by the app), `under_review`, `acting`, `postponed`, `rejected`, `closed`.
 
-After `PUT /tickets/{id}/responsible`, the answer is the ticket, or `204` without a body when you cannot see it any more.
+`PATCH` saves everything or nothing, and leaves a missing value as it is. The answer is the ticket, or `204` without a body when you cannot see it any more. `PUT /tickets/{id}/status` and `PUT /tickets/{id}/responsible` still work, only for a page that was open before the dashboard.
 
 There are two kinds of answers about a ticket. `view` says which one it is:
 

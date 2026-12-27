@@ -9,7 +9,7 @@ const MESSAGES: Record<ErrorKind, string> = {
   too_fast: "Too many requests. Please wait a minute and try again.",
   daily_limit: GENERIC,
   not_allowed: "Your account cannot do this.",
-  not_found: "This ticket does not exist.",
+  not_found: "This ticket does not exist, or you cannot see it any more.",
   network: "Cannot reach the server. Check your connection and try again.",
   unknown: GENERIC,
 };

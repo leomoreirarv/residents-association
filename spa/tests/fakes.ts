@@ -7,8 +7,7 @@ export function fakeClient(overrides: Partial<ApiClient> = {}): ApiClient {
     submit: vi.fn(),
     list: vi.fn().mockResolvedValue([]),
     open: vi.fn(),
-    setStatus: vi.fn(),
-    forward: vi.fn(),
+    change: vi.fn(),
     reply: vi.fn(),
     listMembers: vi.fn().mockResolvedValue([]),
     saveMember: vi.fn(),
@@ -52,9 +51,9 @@ export function senderDetail(overrides: Partial<SenderDetail> = {}): SenderDetai
 
 export function handlerDetail(
   ticket: Partial<HandlerTicket> = {},
-  messages: HandlerDetail["messages"] = [],
+  rest: Partial<Pick<HandlerDetail, "messages" | "changes">> = {},
 ): HandlerDetail {
-  return { view: "handler", ticket: handlerTicket(ticket), messages };
+  return { view: "handler", ticket: handlerTicket(ticket), messages: [], changes: [], ...rest };
 }
 
 /** Opens an address like a typed one: the page starts there, without a visit. */
