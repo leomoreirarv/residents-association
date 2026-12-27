@@ -111,9 +111,9 @@ The words are **New, Under review, Acting, Postponed, Rejected, Closed**. A stat
 
 ### Ticket pages
 
-- Both sides use the same list and the same ticket page, `720px` wide. The committee also gets the "Show" filter, the sender's address and the status form.
-- The committee starts on "All tickets": open ones only, high priority first, then newest first. A resident starts on "New ticket", and "My tickets" is newest first.
-- A ticket is a conversation. Your own messages are on the right, everybody else's on the left. The label says who wrote it: "You", "Assistant", or the role.
+- Both sides use the same list and the same ticket page, `720px` wide. The committee also gets the "Show" filter, the sender's address and, on tickets they handle, the status form.
+- The committee starts on "Tickets" ("All tickets" for an admin): open ones only, high priority first, then newest first. A resident starts on "New ticket", and "My tickets" is newest first.
+- A ticket is a conversation. Your own messages are on the right, everybody else's on the left. The label says who wrote it: "You", "Assistant", or the role. An admin with the resident role is "Admin".
 - A resident never sees the email address of a committee member.
 - A status is saved with a button, not as soon as the select changes, so a wrong key changes nothing.
 

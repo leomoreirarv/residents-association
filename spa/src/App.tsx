@@ -6,7 +6,7 @@ import ChatExchange from "./components/ChatExchange";
 import MembersPage from "./components/members/MembersPage";
 import TicketsPage from "./components/tickets/TicketsPage";
 import { useChat } from "./hooks/useChat";
-import { isCommittee } from "./lib/roles";
+import { handlesTickets } from "./lib/roles";
 import "./App.css";
 
 interface Props extends Session {
@@ -17,13 +17,14 @@ interface Props extends Session {
 type View = "write" | "tickets" | "members";
 
 export default function App({ client, user, onSessionEnded, onUserChanged }: Props) {
-  const committee = isCommittee(user.role);
+  const committee = handlesTickets(user);
   const [view, setView] = useState<View>(committee ? "tickets" : "write");
   const { exchanges, isSending, send } = useChat(client, onSessionEnded);
 
+  const ticketsLabel = user.isAdmin ? "All tickets" : committee ? "Tickets" : "My tickets";
   const tabs: [View, string][] = [
     ["write", "New ticket"],
-    ["tickets", committee ? "All tickets" : "My tickets"],
+    ["tickets", ticketsLabel],
   ];
   if (committee) tabs.reverse();
   if (user.isAdmin) tabs.push(["members", "Members"]);

@@ -8,11 +8,11 @@ Sentiment: `low` is negative, `normal` is neutral, `high` is positive.
 
 ```
 app/
-  domain/         Pure rules: enums, TicketClassification, errors. No imports from other layers.
+  domain/         Pure rules: enums, TicketClassification, access.py, errors. No imports from other layers.
   application/    Use case (ClassifyTicket) and the port (TicketClassifier). Knows only the domain.
                   TokenBudget stops model calls when the daily tokens are used up.
                   Members holds the rules of the admin area.
-                  Tickets saves them and holds the rules about who can see and do what.
+                  Tickets saves them, and asks domain/access.py who can see and do what.
   adapters/
     llm/          LangChain + Anthropic. Implements the port.
     auth/         Google token check, approved addresses (SQLite) and login tokens (JWT).
@@ -59,16 +59,21 @@ Errors: `401` without a valid login, `422` for an empty, invalid or too long tex
 
 | Call | What | Who |
 | --- | --- | --- |
-| `GET /tickets` | The list, newest first | Committee: all. Resident: their own. |
-| `GET /tickets/{id}` | One ticket with its messages | The same |
+| `GET /tickets` | The list, newest first | Resident: their own. Committee: sent to their role, plus their own. Admin: all. |
+| `GET /tickets/{id}` | One ticket with its messages and its history | The same |
 | `POST /tickets/{id}/messages` | Reply, `{"text": "..."}` | The same |
-| `PUT /tickets/{id}/status` | Change the status, `{"status": "acting"}` | Committee only |
+| `PUT /tickets/{id}/status` | Change the status, `{"status": "acting"}` | Admin, or the role the ticket was sent to |
+| `PUT /tickets/{id}/responsible` | Send it to another role, `{"responsible": "treasurer"}` | The same as the status |
 
 Statuses: `new` (set by the app), `under_review`, `acting`, `postponed`, `rejected`, `closed`.
 
-Errors: `404` when the ticket does not exist or belongs to somebody else, `403` when a resident changes the status, `422` for a blank or too long reply (2000 characters) or an unknown status.
+After `PUT /tickets/{id}/responsible`, the answer is the ticket, or `204` without a body when you cannot see it any more.
 
-The rules are in `app/application/tickets.py`. The tickets are in the same SQLite file as the accounts and hold personal data. Nothing deletes them yet.
+Each ticket says what you may do with it: `can_change_status` and `can_forward`. `history` lists the status changes and the forwards, with who made them. The sender gets only the status changes, with `author: null`. `as_admin: true` means that the person signs as "Admin", not with their role.
+
+Errors: `404` when the ticket does not exist or you may not see it, `403` when you may see it but not do this, `422` for a blank or too long reply (2000 characters), an unknown status or an unknown role.
+
+The rules are in `app/domain/access.py`. The tickets are in the same SQLite file as the accounts and hold personal data. Nothing deletes them yet.
 
 ## Login
 
@@ -82,14 +87,14 @@ The first login ties the address to that Google account, by Google's permanent i
 
 An endpoint is protected when it has a `CurrentUser` argument. That is the route guard: FastAPI runs it before the endpoint, and it answers `401`.
 
-Each account has a role: `resident`, `chair_person`, `treasurer` or `secretary`. The last three are the committee and have the same rights.
+Each account has a role: `resident`, `chair_person`, `treasurer` or `secretary`. The last three are the committee. Each of them handles the tickets sent to their role.
 
-An account can also be an **admin**, separate from its role. An admin manages the accounts on the Members page: `GET /members`, `PUT /members` with `{"email": "...", "role": "secretary"}`, and `POST /members/remove` with `{"email": "..."}`. Everybody else gets `403`. Only the command line can make somebody an admin.
+An account can also be an **admin**, separate from its role. An admin sees and handles every ticket, and manages the accounts on the Members page: `GET /members`, `PUT /members` with `{"email": "...", "role": "secretary"}`, and `POST /members/remove` with `{"email": "..."}`. Everybody else gets `403`. Only the command line can make somebody an admin.
 
 ```bash
 python -m app.accounts add ben@example.com    # a resident
 python -m app.accounts add ana@example.com --role chair_person   # also changes the role of an existing account
-python -m app.accounts admin ana@example.com                     # can open the Members page, --off takes it away
+python -m app.accounts admin ana@example.com                     # sees all tickets and the Members page, --off takes it away
 python -m app.accounts list
 python -m app.accounts remove ben@example.com # ends their session at once
 ```

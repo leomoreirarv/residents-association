@@ -9,6 +9,7 @@ import { fakeClient, savedTicket } from "../../fakes";
 const question: Message = {
   author: null,
   authorRole: "secretary",
+  asAdmin: false,
   mine: false,
   text: "Which floor?",
   createdAt: "2026-12-26T11:00:00Z",
@@ -108,17 +109,26 @@ describe("one ticket", () => {
     expect(screen.getByText(/^Secretary · 26 Dec/)).toBeInTheDocument();
   });
 
-  it("does not offer a resident the status form", async () => {
-    const { user } = setup(false);
+  it("signs the work of an admin as Admin", async () => {
+    const answer: Message = { ...question, authorRole: "resident", asAdmin: true };
+    const { user } = setup(false, { open: vi.fn().mockResolvedValue(detail({}, [answer])) });
+    await openFirst(user);
+
+    expect(await screen.findByText(/^Admin · 26 Dec/)).toBeInTheDocument();
+  });
+
+  it.each([true, false])("offers no status form when the API does not allow it, committee: %s", async (committee) => {
+    const { user } = setup(committee);
     await openFirst(user);
 
     await screen.findByLabelText("Your reply");
     expect(screen.queryByLabelText("Status")).not.toBeInTheDocument();
   });
 
-  it("lets the committee change the status", async () => {
-    const setStatus = vi.fn().mockResolvedValue(detail({ status: "postponed" }));
-    const { user } = setup(true, { setStatus });
+  it("shows the status form when the API allows it", async () => {
+    const allowed = { canChangeStatus: true };
+    const setStatus = vi.fn().mockResolvedValue(detail({ ...allowed, status: "postponed" }));
+    const { user } = setup(true, { open: vi.fn().mockResolvedValue(detail(allowed)), setStatus });
     await openFirst(user);
 
     const select = await screen.findByLabelText("Status");

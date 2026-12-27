@@ -14,21 +14,12 @@ class Role(StrEnum):
     TREASURER = "treasurer"
     SECRETARY = "secretary"
 
-    @property
-    def is_committee(self) -> bool:
-        """Every committee role has the same rights. To change that, split this property."""
-        return self in COMMITTEE_ROLES
-
-
-# Listed one by one, so that a new role starts without committee access.
-COMMITTEE_ROLES = frozenset({Role.CHAIR_PERSON, Role.TREASURER, Role.SECRETARY})
-
 
 @dataclass(frozen=True)
 class User:
     email: str
     role: Role
-    # Can manage the accounts. Separate from the role: it gives no access to tickets.
+    # Can manage the accounts and handle every ticket (see access.py). Separate from the role.
     is_admin: bool = False
 
 

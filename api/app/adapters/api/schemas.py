@@ -2,7 +2,14 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field, field_validator
 
-from app.domain.ticket import CardType, Priority, Responsible, Sentiment, TicketStatus
+from app.domain.ticket import (
+    CardType,
+    ChangeKind,
+    Priority,
+    Responsible,
+    Sentiment,
+    TicketStatus,
+)
 from app.domain.user import Role, User
 
 
@@ -32,27 +39,52 @@ class SavedTicketResponse(BaseModel):
     text: str
     created_by: str
     mine: bool
+    # What the current user may do, so that the page never repeats the rules.
+    can_change_status: bool
+    can_forward: bool
     created_at: datetime
     updated_at: datetime
     classification: TicketResponse
 
 
 class MessageResponse(BaseModel):
-    # None when a resident reads a message from the committee.
+    # None when the sender of the ticket reads a message from the committee.
     author: str | None
     author_role: Role
+    # True: show "Admin", not the role.
+    as_admin: bool
     mine: bool
     text: str
+    created_at: datetime
+
+
+class AuthorResponse(BaseModel):
+    email: str
+    role: Role
+    as_admin: bool
+
+
+class ChangeResponse(BaseModel):
+    kind: ChangeKind
+    old: str
+    new: str
+    # None when the reader does not handle the ticket.
+    author: AuthorResponse | None
     created_at: datetime
 
 
 class TicketDetailResponse(BaseModel):
     ticket: SavedTicketResponse
     messages: list[MessageResponse]
+    history: list[ChangeResponse]
 
 
 class StatusRequest(BaseModel):
     status: TicketStatus
+
+
+class ResponsibleRequest(BaseModel):
+    responsible: Responsible
 
 
 class MessageRequest(BaseModel):

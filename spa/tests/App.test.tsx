@@ -84,15 +84,21 @@ describe("App", () => {
     expect(screen.getByText("That is great to hear!")).toBeVisible();
   });
 
-  it.each(["chair_person", "treasurer", "secretary"] as const)(
-    "opens on all tickets for the role %s",
-    async (role) => {
+  it.each([
+    ["chair_person", false, "Tickets"],
+    ["treasurer", false, "Tickets"],
+    ["secretary", false, "Tickets"],
+    ["secretary", true, "All tickets"],
+    ["resident", true, "All tickets"],
+  ] as const)(
+    "opens on the tickets for the role %s, admin: %s",
+    async (role, isAdmin, label) => {
       const client = fakeClient({ list: vi.fn().mockResolvedValue([savedTicket()]) });
 
-      render(<App client={client} user={{ ...resident, role }} onSessionEnded={vi.fn()} onUserChanged={vi.fn()} />);
+      render(<App client={client} user={{ ...resident, role, isAdmin }} onSessionEnded={vi.fn()} onUserChanged={vi.fn()} />);
 
       expect(await screen.findByText("Water leak.")).toBeVisible();
-      expect(screen.getByRole("button", { name: "All tickets" })).toHaveAttribute(
+      expect(screen.getByRole("button", { name: label })).toHaveAttribute(
         "aria-current",
         "page",
       );

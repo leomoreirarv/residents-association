@@ -23,6 +23,7 @@ export function savedTicket(overrides: Partial<SavedTicket> = {}): SavedTicket {
     text: "Water everywhere!",
     createdBy: "ben@example.com",
     mine: false,
+    canChangeStatus: false,
     createdAt: "2026-12-26T10:00:00Z",
     updatedAt: "2026-12-26T10:00:00Z",
     result: {

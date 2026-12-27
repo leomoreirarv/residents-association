@@ -28,9 +28,11 @@ An ADR (Architecture Decision Record) says what we decided, why, and what it cos
 | [010](#adr-010-our-own-session-token-in-an-httponly-cookie) | Our own session token in an HttpOnly cookie | Accepted |
 | [011](#adr-011-sqlite-on-a-fly-volume) | SQLite on a Fly volume | Accepted, "never the ticket text" is superseded by 012 |
 | [012](#adr-012-save-tickets-and-replies-in-the-same-sqlite-file) | Save tickets and replies in the same SQLite file | Accepted |
-| [013](#adr-013-named-committee-roles-with-the-same-rights) | Named committee roles with the same rights | Accepted |
-| [014](#adr-014-ticket-statuses-and-who-can-change-them) | Ticket statuses, and who can change them | Accepted |
-| [015](#adr-015-an-admin-permission-and-a-members-page) | An admin permission and a Members page | Accepted |
+| [013](#adr-013-named-committee-roles-with-the-same-rights) | Named committee roles with the same rights | Accepted, "the same rights" is superseded by 016 |
+| [014](#adr-014-ticket-statuses-and-who-can-change-them) | Ticket statuses, and who can change them | Accepted, "the committee can choose" is superseded by 016, "not who changed it" by 017 |
+| [015](#adr-015-an-admin-permission-and-a-members-page) | An admin permission and a Members page | Accepted, "no access to tickets" is superseded by 016 |
+| [016](#adr-016-each-role-handles-its-own-tickets-and-an-admin-handles-all) | Each role handles its own tickets, and an admin handles all | Accepted, not merged yet |
+| [017](#adr-017-a-history-of-status-changes-and-forwards) | A history of status changes and forwards | Accepted, not merged yet |
 
 Still open: [how long to keep tickets](#not-decided-yet).
 
@@ -248,7 +250,7 @@ Still open: [how long to keep tickets](#not-decided-yet).
 ## ADR-013: Named committee roles with the same rights
 
 - **Date:** 2026-12-26
-- **Status:** Accepted. Merged in #10 and deployed on 2026-12-26.
+- **Status:** Accepted. Merged in #10 and deployed on 2026-12-26. "The same rights" and the table are superseded by ADR-016.
 
 **Context:** The committee has three posts: chairperson, treasurer and secretary. ADR-009 had only `resident` and `committee`.
 
@@ -273,7 +275,7 @@ Still open: [how long to keep tickets](#not-decided-yet).
 ## ADR-014: Ticket statuses, and who can change them
 
 - **Date:** 2026-12-26
-- **Status:** Accepted. Merged in #10 and deployed on 2026-12-26.
+- **Status:** Accepted. Merged in #10 and deployed on 2026-12-26. "The committee can choose" is superseded by ADR-016: only the people who handle the ticket can. "Not who changed it" is superseded by ADR-017.
 
 **Context:** Residents want to follow a ticket, so it needs a status with clear words.
 
@@ -288,7 +290,7 @@ Still open: [how long to keep tickets](#not-decided-yet).
 ## ADR-015: An admin permission and a Members page
 
 - **Date:** 2026-12-26
-- **Status:** Accepted. Merged in #10 and deployed on 2026-12-26.
+- **Status:** Accepted. Merged in #10 and deployed on 2026-12-26. "No access to tickets" is superseded by ADR-016.
 
 **Context:** Until now, only somebody with access to the server could approve people. Adding a committee member must be possible in the app, but not for everybody on the committee.
 
@@ -302,6 +304,59 @@ Still open: [how long to keep tickets](#not-decided-yet).
 - An admin cannot be removed on the page, so nobody can lock all the admins out.
 - After a person is removed, their session ends at once and their tickets stay.
 - We do not save who changed which role.
+
+## ADR-016: Each role handles its own tickets, and an admin handles all
+
+- **Date:** 2026-12-27
+- **Status:** Accepted, not merged yet. Replaces "the same rights" in ADR-013 and "no access to tickets" in ADR-015.
+
+**Context:** With ADR-013, every committee member saw every ticket, so nobody knew which ones were theirs. An admin with the resident role saw only their own.
+
+**Decision:** A ticket belongs to the role in its `responsible` field. The people with that role handle it, and an admin handles every ticket.
+
+| | Resident | Committee member | Admin |
+| --- | --- | --- | --- |
+| Send a ticket | Yes | Yes | Yes |
+| See tickets | Their own | Sent to their role, plus their own | All |
+| Reply | On their own | On the tickets they can see | On all |
+| Change the status | No | Only on tickets sent to their role | On all |
+| Send a ticket to another role | No | Only tickets sent to their role | All |
+
+All of this is in one file, `app/domain/access.py`. It answers "may this user do this action on this ticket?". Each ticket in an API answer says what the reader may do (`can_change_status`, `can_forward`), so the page does not repeat the rules.
+
+An admin with the resident role signs their work as "Admin". "Resident" would look like the person who sent the ticket. On their own ticket their replies are still from a resident.
+
+**Alternative not chosen:** show all tickets to the whole committee, and filter only on the page. Then everybody can still read everything through the API.
+
+**Consequences:**
+
+- The model picks the first role. If it picks the wrong one, that role or an admin must send the ticket on.
+- After sending a ticket on, a committee member does not see it any more, unless it is their own. The API then answers `204` without a ticket.
+- Tickets from before this change keep the role that the model chose. Some committee members see fewer tickets than before.
+- If nobody has a role, only an admin and the sender see its tickets. The app does not warn about it.
+- Make only trusted people admin: they can read every ticket.
+- The API checks the right just before it saves. If somebody sends the ticket to another role at the same moment, a last change from the old role can still be saved. We accept that, and the history shows it.
+- A new committee role needs a value in both `Role` and `Responsible`, with the same name.
+
+## ADR-017: A history of status changes and forwards
+
+- **Date:** 2026-12-27
+- **Status:** Accepted, not merged yet. Replaces "not who changed it or the older statuses" in ADR-014.
+
+**Context:** Tickets now move between roles. The committee needs to know who did what, and residents want to follow the progress.
+
+**Decision:** A new table, `history`, gets one row for each new status and each time a ticket is sent to another role: who, their role at that time, the old value, the new value and the time. The change and its row are saved in one transaction. Nothing is written when the value stays the same.
+
+The people who handle the ticket see everything. The sender sees only the status changes, without a name or a role, and never that the ticket was sent to another role.
+
+**Alternative not chosen:** put these entries in the `messages` table. They have other fields, and one missing filter would show a forward to a resident.
+
+**Consequences:**
+
+- Tickets from before this change have an empty history. We do not know who changed them.
+- Sending a ticket to another role does not change `updated_at`. The sender sees that time, and it would give the forward away.
+- The ticket itself still shows the sender its current role, as before. The next change removes that from the answer.
+- The table holds email addresses, so it belongs to the open question about [how long to keep tickets](#not-decided-yet).
 
 ---
 
