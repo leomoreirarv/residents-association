@@ -3,7 +3,7 @@ from datetime import datetime
 from enum import StrEnum
 
 from app.domain.errors import InvalidClassification
-from app.domain.user import Role, User
+from app.domain.user import Role
 
 TICKET_MAX_LENGTH = 2000
 SUMMARY_MAX_LENGTH = 300
@@ -73,13 +73,38 @@ class TicketClassification:
 
 
 @dataclass(frozen=True)
+class Author:
+    """Who wrote a message or made a change."""
+
+    email: str
+    # The role at that time, so that old entries keep the right name.
+    role: Role
+    # True: the person used the admin permission, so the page shows "Admin", not the role.
+    as_admin: bool = False
+
+
+@dataclass(frozen=True)
 class Message:
     """A reply that a person wrote. The reply of the model is in the classification."""
 
-    author: str
-    # The role at the time of writing, so that old messages keep the right name.
-    author_role: Role
+    author: Author
     text: str
+    created_at: datetime
+
+
+class ChangeKind(StrEnum):
+    STATUS = "status"
+    RESPONSIBLE = "responsible"
+
+
+@dataclass(frozen=True)
+class Change:
+    """One entry in the history of a ticket: a new status, or sent to another role."""
+
+    author: Author
+    kind: ChangeKind
+    old: str
+    new: str
     created_at: datetime
 
 
@@ -91,7 +116,5 @@ class Ticket:
     classification: TicketClassification
     status: TicketStatus
     created_at: datetime
+    # The last new status or reply. Not a forward, because the sender must not notice it.
     updated_at: datetime
-
-    def is_visible_to(self, user: User) -> bool:
-        return user.role.is_committee or self.created_by == user.email

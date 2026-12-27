@@ -39,7 +39,6 @@ export default function TicketsPage({ client, committee, onSessionEnded }: Props
         key={openId}
         id={openId}
         client={client}
-        committee={committee}
         onSessionEnded={onSessionEnded}
         onBack={() => {
           setOpenId(undefined);

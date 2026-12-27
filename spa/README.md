@@ -81,7 +81,7 @@ Every layer is tested with fakes. No test needs a running API.
 
 ## Tickets
 
-A resident sees "New ticket" and "My tickets". The committee sees "All tickets" first, and can change the status. An admin also sees "Members", whatever their role is. The page only hides what a person cannot use. The API checks the role on every request.
+A resident sees "New ticket" and "My tickets". A committee member sees "Tickets" first: the ones sent to their role, plus their own. An admin sees "All tickets" first, and "Members", whatever their role is. The status form shows only when the API says so (`can_change_status`). The page only hides what a person cannot use. The API checks the role on every request.
 
 ## Production
 

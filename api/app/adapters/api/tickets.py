@@ -1,11 +1,14 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Path
+from fastapi import APIRouter, Path, Response
 
 from app.adapters.api.auth import CurrentUser
 from app.adapters.api.schemas import (
+    AuthorResponse,
+    ChangeResponse,
     MessageRequest,
     MessageResponse,
+    ResponsibleRequest,
     SavedTicketResponse,
     StatusRequest,
     TicketDetailResponse,
@@ -13,7 +16,9 @@ from app.adapters.api.schemas import (
     TicketResponse,
 )
 from app.application.tickets import Tickets
-from app.domain.ticket import Message, Ticket, TicketClassification
+from app.domain.access import Action, can, handles
+from app.domain.errors import TicketNotFound
+from app.domain.ticket import Change, Message, Ticket, TicketClassification
 from app.domain.user import User
 
 # The upper limit is the biggest number SQLite can store.
@@ -38,22 +43,38 @@ def saved_ticket(ticket: Ticket, user: User) -> SavedTicketResponse:
         text=ticket.text,
         created_by=ticket.created_by,
         mine=ticket.created_by == user.email,
+        can_change_status=can(user, Action.CHANGE_STATUS, ticket),
+        can_forward=can(user, Action.FORWARD, ticket),
         created_at=ticket.created_at,
         updated_at=ticket.updated_at,
         classification=classification_response(ticket.classification),
     )
 
 
-def message_response(message: Message, user: User) -> MessageResponse:
-    mine = message.author == user.email
-    # A resident sees "Secretary", not the private address of that person.
-    show_author = mine or user.role.is_committee
+def message_response(message: Message, user: User, handler: bool) -> MessageResponse:
+    author = message.author
+    mine = author.email == user.email
     return MessageResponse(
-        author=message.author if show_author else None,
-        author_role=message.author_role,
+        # The sender of the ticket sees "Secretary", not the private address of that person.
+        author=author.email if mine or handler else None,
+        author_role=author.role,
+        as_admin=author.as_admin,
         mine=mine,
         text=message.text,
         created_at=message.created_at,
+    )
+
+
+def change_response(change: Change, handler: bool) -> ChangeResponse:
+    author = change.author
+    return ChangeResponse(
+        kind=change.kind,
+        old=change.old,
+        new=change.new,
+        author=AuthorResponse(email=author.email, role=author.role, as_admin=author.as_admin)
+        if handler
+        else None,
+        created_at=change.created_at,
     )
 
 
@@ -61,10 +82,12 @@ def tickets_router(tickets: Tickets) -> APIRouter:
     router = APIRouter()
 
     def detail(ticket_id: int, user: User) -> TicketDetailResponse:
-        ticket, messages = tickets.open(ticket_id, user)
+        ticket, messages, history = tickets.open(ticket_id, user)
+        handler = handles(user, ticket)
         return TicketDetailResponse(
             ticket=saved_ticket(ticket, user),
-            messages=[message_response(message, user) for message in messages],
+            messages=[message_response(message, user, handler) for message in messages],
+            history=[change_response(change, handler) for change in history],
         )
 
     @router.post("/ticket", response_model=TicketResponse)
@@ -85,6 +108,20 @@ def tickets_router(tickets: Tickets) -> APIRouter:
     ) -> TicketDetailResponse:
         tickets.set_status(ticket_id, body.status, user)
         return detail(ticket_id, user)
+
+    @router.put(
+        "/tickets/{ticket_id}/responsible",
+        response_model=TicketDetailResponse,
+        responses={204: {"description": "Sent. You cannot see this ticket any more."}},
+    )
+    def put_responsible(
+        ticket_id: TicketId, body: ResponsibleRequest, user: CurrentUser
+    ) -> TicketDetailResponse | Response:
+        tickets.forward(ticket_id, body.responsible, user)
+        try:
+            return detail(ticket_id, user)
+        except TicketNotFound:
+            return Response(status_code=204)
 
     @router.post("/tickets/{ticket_id}/messages", response_model=TicketDetailResponse)
     def post_message(

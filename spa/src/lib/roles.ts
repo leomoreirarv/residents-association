@@ -3,9 +3,9 @@ import type { Role, User } from "../types";
 /** In the order that the Members page shows them. */
 export const ROLES: Role[] = ["chair_person", "treasurer", "secretary", "resident"];
 
-/** Only decides what the page shows. The API checks the role again on every request. */
-export function isCommittee(role: Role): boolean {
-  return role !== "resident";
+/** Works on tickets of other people. Only decides what the page shows: the API has the rules. */
+export function handlesTickets(user: User): boolean {
+  return user.isAdmin || user.role !== "resident";
 }
 
 /** Reads a person from an answer of the API. null when the shape is not right. */

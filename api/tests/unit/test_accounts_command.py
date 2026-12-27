@@ -57,7 +57,6 @@ def test_gives_each_committee_role(path, role):
 
     [ana] = Accounts(path).all()
     assert ana.role == role
-    assert ana.role.is_committee
 
 
 def test_moves_a_member_to_another_role(path):

@@ -37,7 +37,7 @@ cp api/.env.example api/.env     # only if you have no api/.env yet. Add ANTHROP
 docker compose up --build
 ```
 
-In a second terminal, approve your Google address and make it an admin. An admin adds everybody else on the Members page:
+In a second terminal, approve your Google address and make it an admin. An admin sees every ticket, and adds everybody else on the Members page:
 
 ```bash
 docker compose exec api ra accounts add ana@example.com --role chair_person

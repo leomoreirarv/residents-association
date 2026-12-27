@@ -14,13 +14,12 @@ import StatusBadge from "./StatusBadge";
 interface Props {
   id: number;
   client: SavedTicketsClient;
-  committee: boolean;
   onBack: () => void;
   onSessionEnded: () => void;
 }
 
 /** One ticket: its status, the conversation, and a form for a reply. */
-export default function TicketView({ id, client, committee, onBack, onSessionEnded }: Props) {
+export default function TicketView({ id, client, onBack, onSessionEnded }: Props) {
   const [detail, setDetail] = useState<TicketDetail>();
   const [loadError, setLoadError] = useState<string>();
 
@@ -73,7 +72,7 @@ export default function TicketView({ id, client, committee, onBack, onSessionEnd
             <span className="row__meta">Last change: {dateLabel(detail.ticket.updatedAt)}</span>
           </header>
 
-          {committee && (
+          {detail.ticket.canChangeStatus && (
             <StatusForm
               key={detail.ticket.status}
               status={detail.ticket.status}
@@ -105,9 +104,10 @@ export default function TicketView({ id, client, committee, onBack, onSessionEnd
   );
 }
 
-function authorLabel({ mine, author, authorRole }: Message): string {
+function authorLabel({ mine, author, authorRole, asAdmin }: Message): string {
   if (mine) return "You";
-  return author ? `${roleLabel(authorRole)} · ${author}` : roleLabel(authorRole);
+  const role = asAdmin ? "Admin" : roleLabel(authorRole);
+  return author ? `${role} · ${author}` : role;
 }
 
 interface BubbleProps {

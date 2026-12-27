@@ -19,7 +19,7 @@ export type Role = "resident" | "chair_person" | "treasurer" | "secretary";
 export interface User {
   email: string;
   role: Role;
-  /** Can open the Members page. Separate from the role. */
+  /** Sees every ticket and the Members page. Separate from the role. */
   isAdmin: boolean;
 }
 
@@ -40,15 +40,19 @@ export interface SavedTicket {
   createdBy: string;
   /** Sent by the person who is logged in. */
   mine: boolean;
+  /** Decided by the API, for the person who is logged in. */
+  canChangeStatus: boolean;
   createdAt: string;
   updatedAt: string;
   result: TicketResult;
 }
 
 export interface Message {
-  /** null when a resident reads a message from the committee. */
+  /** null when the reader only sent the ticket, and the message is from somebody else. */
   author: string | null;
   authorRole: Role;
+  /** Written with the admin permission: show "Admin", not the role. */
+  asAdmin: boolean;
   mine: boolean;
   text: string;
   createdAt: string;

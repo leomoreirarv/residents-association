@@ -2,7 +2,7 @@
 
     python -m app.accounts add ana@example.com --role chair_person
     python -m app.accounts add ben@example.com               (a resident)
-    python -m app.accounts admin ana@example.com             (can open the Members page)
+    python -m app.accounts admin ana@example.com             (sees all tickets, manages members)
     python -m app.accounts admin ana@example.com --off
     python -m app.accounts list
     python -m app.accounts remove ben@example.com

@@ -141,6 +141,7 @@ describe("saved tickets", () => {
     text: "Water!",
     created_by: "ben@example.com",
     mine: false,
+    can_change_status: true,
     created_at: "2026-12-26T10:00:00Z",
     updated_at: "2026-12-26T11:00:00Z",
     classification: wireResponse,
@@ -148,6 +149,7 @@ describe("saved tickets", () => {
   const message = {
     author: null,
     author_role: "secretary",
+    as_admin: true,
     mine: false,
     text: "Which floor?",
     created_at: "2026-12-26T11:00:00Z",
@@ -164,10 +166,23 @@ describe("saved tickets", () => {
       id: 7,
       status: "under_review",
       createdBy: "ben@example.com",
+      canChangeStatus: true,
       createdAt: "2026-12-26T10:00:00Z",
       updatedAt: "2026-12-26T11:00:00Z",
       result: { summary: "Water leak in the car park." },
     });
+  });
+
+  it("allows nothing extra when an older API does not send the new fields", async () => {
+    const { can_change_status: _can, ...oldTicket } = ticket;
+    const { as_admin: _admin, ...oldMessage } = message;
+    const body = { ticket: oldTicket, messages: [oldMessage] };
+    const fetchFn = vi.fn().mockResolvedValue(jsonResponse(body));
+
+    const result = await createTicketClient({ fetchFn }).open(7);
+
+    expect(result.ticket.canChangeStatus).toBe(false);
+    expect(result.messages[0].asAdmin).toBe(false);
   });
 
   it.each([
@@ -191,6 +206,7 @@ describe("saved tickets", () => {
       {
         author: null,
         authorRole: "secretary",
+        asAdmin: true,
         mine: false,
         text: "Which floor?",
         createdAt: "2026-12-26T11:00:00Z",

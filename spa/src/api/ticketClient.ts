@@ -47,10 +47,10 @@ export interface TicketClient {
 
 /** Port: the saved tickets. Every method can throw TicketApiError. */
 export interface SavedTicketsClient {
-  /** The committee gets all tickets, a resident only their own. Newest first. */
+  /** The API decides which tickets this person may see. Newest first. */
   list(): Promise<SavedTicket[]>;
   open(id: number): Promise<TicketDetail>;
-  /** Only the committee can do this. */
+  /** Only when canChangeStatus is true. */
   setStatus(id: number, status: TicketStatus): Promise<TicketDetail>;
   reply(id: number, text: string): Promise<TicketDetail>;
 }
@@ -140,7 +140,8 @@ function toSavedTicket(body: unknown): SavedTicket {
     throw unexpectedResponse();
   }
   const result = toResult(data.classification);
-  return { id, status, text, createdBy, mine, createdAt, updatedAt, result };
+  const canChangeStatus = data.can_change_status === true;
+  return { id, status, text, createdBy, mine, canChangeStatus, createdAt, updatedAt, result };
 }
 
 function toMessage(body: unknown): Message {
@@ -156,7 +157,8 @@ function toMessage(body: unknown): Message {
   ) {
     throw unexpectedResponse();
   }
-  return { author, authorRole, mine, text, createdAt };
+  const asAdmin = data.as_admin === true;
+  return { author, authorRole, asAdmin, mine, text, createdAt };
 }
 
 function toDetail(body: unknown): TicketDetail {
