@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { SavedTicketsClient } from "../../api/ticketClient";
 import { preview, responsibleLabel } from "../../lib/labels";
 import { isLoggedOut, isNotFound, ticketErrorMessage } from "../../lib/ticketErrors";
@@ -19,6 +19,9 @@ interface Props {
   isAdmin: boolean;
   /** The list of the committee, with its filters. */
   listHref: string;
+  /** A reply that is not sent yet. Lives in App, so it is still there after a look at a list. */
+  replyText: string;
+  onReplyChange: (text: string) => void;
   /** Tells the app which design fits. */
   onView: (view: TicketDetail["view"]) => void;
   /** The ticket went to another role. The text says so. */
@@ -28,10 +31,18 @@ interface Props {
 
 /** One ticket. The API decides which of the two views this person gets. */
 export default function TicketPage(props: Props) {
-  const { id, client, isAdmin, listHref, onView, onLeave, onSessionEnded } = props;
+  const { id, client, isAdmin, listHref, replyText, onReplyChange } = props;
+  const { onView, onLeave, onSessionEnded } = props;
   const [detail, setDetail] = useState<TicketDetail>();
   const [loadError, setLoadError] = useState<unknown>();
-  const [replyText, setReplyText] = useState("");
+  // False once the person is on another page. A slow answer must not change that page.
+  const open = useRef(false);
+  useEffect(() => {
+    open.current = true;
+    return () => {
+      open.current = false;
+    };
+  }, []);
 
   /** Around every call. Rethrows, so that each form shows its own error. */
   const watch = useCallback(
@@ -48,6 +59,7 @@ export default function TicketPage(props: Props) {
 
   const show = useCallback(
     (next: TicketDetail): void => {
+      if (!open.current) return;
       setDetail(next);
       onView(next.view);
     },
@@ -70,14 +82,16 @@ export default function TicketPage(props: Props) {
   async function change(values: TicketChange): Promise<void> {
     const next = await watch(client.change(id, values));
     if (next?.view === "handler") return show(next);
-    // Gone, or now only visible as their own ticket.
+    // Gone, or now only visible as their own ticket. The page has asked about the reply.
+    onReplyChange("");
+    if (!open.current) return;
     const role = values.responsible && ` sent to the ${responsibleLabel(values.responsible)}`;
     onLeave(`Ticket #${id}${role ?? " changed"}. It is no longer in your list.`);
   }
 
   const reply = {
     text: replyText,
-    onTextChange: setReplyText,
+    onTextChange: onReplyChange,
     onSend: async (text: string) => show(await watch(client.reply(id, text))),
   };
 

@@ -24,6 +24,8 @@ interface Props extends Session {
 export default function App({ client, user, onSessionEnded, onUserChanged, ...session }: Props) {
   const { path: typedPath, query, visit } = useAddress();
   const [draft, setDraft] = useState("");
+  // Replies that are not sent, by ticket number. Like the draft, a log out clears them.
+  const [replies, setReplies] = useState<Record<number, string>>({});
   const [search, setSearch] = useState("");
   const shared = { client, onSessionEnded };
   const committee = handlesTickets(user);
@@ -58,14 +60,16 @@ export default function App({ client, user, onSessionEnded, onUserChanged, ...se
     setNotice({ text, visit: navigate(`/tickets${listQuery}`) });
   }
 
+  const myTickets = committee ? "My own tickets" : "My tickets";
+
   function page(): ReactNode {
     switch (route.page) {
       case "new":
         return <NewTicketPage {...shared} text={draft} onTextChange={setDraft} />;
       case "mine":
-        return <MyTicketsPage {...shared} />;
+        return <MyTicketsPage {...shared} title={myTickets} />;
       case "tickets":
-        if (!committee) return <MyTicketsPage {...shared} />;
+        if (!committee) return <MyTicketsPage {...shared} title={myTickets} />;
         return (
           <CommitteeTicketsPage
             {...shared}
@@ -83,6 +87,8 @@ export default function App({ client, user, onSessionEnded, onUserChanged, ...se
             id={route.id}
             isAdmin={user.isAdmin}
             listHref={`/tickets${listQuery}`}
+            replyText={replies[route.id] ?? ""}
+            onReplyChange={(text) => setReplies((all) => ({ ...all, [route.id]: text }))}
             onView={onView}
             onLeave={leaveTicket}
           />
@@ -111,12 +117,12 @@ export default function App({ client, user, onSessionEnded, onUserChanged, ...se
   const menuLinks = [
     allTickets(user.isAdmin ? "All tickets" : "Tickets"),
     newTicket,
-    link("/my-tickets", "My own tickets"),
+    link("/my-tickets", myTickets),
     ...(user.isAdmin ? [link("/people", "Members")] : []),
   ];
   const residentLinks = committee
-    ? [newTicket, link("/my-tickets", "My tickets"), allTickets("Committee tickets")]
-    : [newTicket, link("/tickets", "My tickets")];
+    ? [newTicket, link("/my-tickets", myTickets), allTickets("Committee tickets")]
+    : [newTicket, link("/tickets", myTickets)];
 
   return (
     <div className={`app app--${next}`}>

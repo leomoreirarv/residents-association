@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.domain.ticket import (
     CardType,
@@ -124,6 +124,9 @@ class HandlerDetailResponse(BaseModel):
 
 class ChangeRequest(BaseModel):
     """A value that is missing stays as it is."""
+
+    # A wrong name is an error. Without this, nothing would change and nobody would notice.
+    model_config = ConfigDict(extra="forbid")
 
     status: TicketStatus | None = None
     responsible: Responsible | None = None

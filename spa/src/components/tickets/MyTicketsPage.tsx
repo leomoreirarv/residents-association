@@ -11,17 +11,18 @@ import StatusBadge from "./StatusBadge";
 import "./tickets.css";
 
 interface Props {
+  title: string;
   client: SavedTicketsClient;
   onSessionEnded: () => void;
 }
 
 /** The tickets that this person sent. Also for the committee, who can send tickets too. */
-export default function MyTicketsPage({ client, onSessionEnded }: Props) {
+export default function MyTicketsPage({ title, client, onSessionEnded }: Props) {
   const { tickets, error, load } = useTickets(client, onSessionEnded);
 
   return (
     <div className="page">
-      <PageTitle title="My tickets" />
+      <PageTitle title={title} />
       <StatusLine text={!tickets && !error && "Loading tickets"} />
       {error && <LoadError message={error} onRetry={load} />}
       {tickets && (

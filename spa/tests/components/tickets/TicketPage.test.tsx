@@ -1,5 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { TicketApiError, type SavedTicketsClient } from "../../../src/api/ticketClient";
 import TicketPage from "../../../src/components/tickets/TicketPage";
@@ -9,17 +10,25 @@ import { at, fakeClient, senderDetail, senderTicket } from "../../fakes";
 function setup(detail: TicketDetail, overrides: Partial<SavedTicketsClient> = {}) {
   const client = fakeClient({ open: vi.fn().mockResolvedValue(detail), ...overrides });
   const onSessionEnded = vi.fn();
-  render(
-    <TicketPage
-      id={1}
-      client={client}
-      isAdmin={false}
-      listHref="/tickets"
-      onView={vi.fn()}
-      onLeave={vi.fn()}
-      onSessionEnded={onSessionEnded}
-    />,
-  );
+  // Made once, as in App. A new onView would load the ticket again.
+  const onView = vi.fn();
+  function Page() {
+    const [replyText, setReplyText] = useState("");
+    return (
+      <TicketPage
+        id={1}
+        client={client}
+        isAdmin={false}
+        replyText={replyText}
+        onReplyChange={setReplyText}
+        listHref="/tickets"
+        onView={onView}
+        onLeave={vi.fn()}
+        onSessionEnded={onSessionEnded}
+      />
+    );
+  }
+  render(<Page />);
   return { client, onSessionEnded, user: userEvent.setup() };
 }
 
@@ -93,7 +102,9 @@ describe("the sender", () => {
     const open = vi.fn().mockRejectedValue(new TicketApiError("not_found", "x"));
     setup(senderDetail(), { open });
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("This ticket does not exist.");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "This ticket does not exist, or you cannot see it any more.",
+    );
     expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
   });
 });

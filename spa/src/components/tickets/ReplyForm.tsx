@@ -4,7 +4,7 @@ import StatusLine from "../StatusLine";
 import SubmitButton from "../SubmitButton";
 import TextBox from "../TextBox";
 
-/** The text lives in TicketPage, because other parts of the page must know about it. */
+/** The text lives in App, next to the text of a new ticket. */
 export interface ReplyProps {
   text: string;
   onTextChange: (text: string) => void;

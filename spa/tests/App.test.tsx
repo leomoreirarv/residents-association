@@ -46,7 +46,7 @@ describe("addresses", () => {
     ["/tickets", treasurer, "Tickets for the Treasurer"],
     ["/tickets", admin, "All tickets"],
     ["/tickets/12", resident, "Ticket #12"],
-    ["/my-tickets", treasurer, "My tickets"],
+    ["/my-tickets", treasurer, "My own tickets"],
     ["/people", admin, "Members"],
     ["/people", treasurer, "Page not found"],
     ["/people", resident, "Page not found"],
@@ -152,12 +152,12 @@ describe("the two designs", () => {
 
     await user.click(link("My own tickets"));
     expect(theme()).toBe("resident");
-    expect(pages()).toEqual(["New ticket", "My tickets", "Committee tickets"]);
+    expect(pages()).toEqual(["New ticket", "My own tickets", "Committee tickets"]);
     await user.click(await screen.findByRole("link", { name: /Water everywhere/ }));
 
     expect(await screen.findByLabelText("Write a reply")).toBeVisible();
     expect(theme()).toBe("resident");
-    expect(link("My tickets")).toHaveAttribute("aria-current", "true");
+    expect(link("My own tickets")).toHaveAttribute("aria-current", "true");
 
     await user.click(link("Committee tickets"));
     expect(theme()).toBe("committee");
@@ -216,6 +216,46 @@ describe("from the list to a ticket and back", () => {
     await screen.findByLabelText("Reply to the resident");
     act(() => window.history.back());
     await expectSameList();
+  });
+
+  it("a reply that is not sent is still there, only on its own ticket", async () => {
+    const reply = vi.fn().mockResolvedValue(handlerDetail());
+    const { user } = await openWithFilters({ reply });
+    const box = () => screen.findByLabelText("Reply to the resident");
+    await user.type(await box(), "Not ready");
+
+    await user.click(link("Tickets"));
+    await user.click((await screen.findAllByRole("link", { name: "Water leak." }))[1]);
+    expect(window.location.pathname).toBe("/tickets/2");
+    expect(await box()).toHaveValue("");
+
+    act(() => window.history.go(-2));
+    await waitFor(() => expect(window.location.pathname).toBe("/tickets/1"));
+    await waitFor(async () => expect(await box()).toHaveValue("Not ready"));
+
+    await user.click(screen.getByRole("button", { name: "Send reply" }));
+    expect(reply).toHaveBeenCalledWith(1, "Not ready");
+    await user.click(link("Back to tickets"));
+    await user.click((await screen.findAllByRole("link", { name: "Water leak." }))[0]);
+    expect(await box()).toHaveValue("");
+  });
+
+  it("a slow answer does not pull the person off another page", async () => {
+    let answer = (_: null): void => undefined;
+    const change = vi.fn(() => new Promise<null>((resolve) => (answer = resolve)));
+    const { user } = await openWithFilters({ change });
+    await user.type(screen.getByLabelText("Reply to the resident"), "Given up");
+    await user.selectOptions(screen.getByLabelText("Responsible"), "Secretary");
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    await user.click(screen.getByRole("button", { name: "Save without my reply" }));
+
+    await user.click(link("New ticket"));
+    await act(async () => answer(null));
+
+    expect(window.location.pathname).toBe("/");
+    expect(await title(/What do you want/)).toBeVisible();
+    act(() => window.history.back());
+    expect(await screen.findByLabelText("Reply to the resident")).toHaveValue("");
   });
 
   it("the menu starts a new list", async () => {

@@ -2,17 +2,18 @@
 .counts {
   display: flex;
   flex-wrap: wrap;
+  /* The lines between the buttons are the background, which shows through the gap. */
+  gap: 1px;
   overflow: hidden;
-  background: var(--surface);
+  background: var(--border-soft);
   border: 1px solid var(--border);
   border-radius: var(--radius);
 }
 .counts__button {
   flex: 1 1 104px;
   padding: 8px 14px 6px;
-  background: none;
+  background: var(--surface);
   border: 0;
-  border-right: 1px solid var(--border-soft);
   border-bottom: 3px solid var(--surface);
   color: var(--text);
   font: inherit;
@@ -27,6 +28,15 @@
   background: var(--accent-soft);
   border-bottom-color: var(--accent);
   color: var(--accent-text);
+}
+/* High contrast mode removes the fill and gives every line the same colour. */
+@media (forced-colors: active) {
+  .counts__button {
+    border-bottom-color: Canvas;
+  }
+  .counts__button[aria-pressed="true"] {
+    border: 3px solid Highlight;
+  }
 }
 /* The box cuts off what sticks out, so the focus line is inside. */
 .counts__button:focus-visible,
@@ -53,7 +63,8 @@
 }
 
 .table-box {
-  overflow: hidden;
+  /* Only scrolls when the text in the browser is very large. */
+  overflow-x: auto;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -128,6 +139,10 @@
     text-align: left;
     white-space: nowrap;
     cursor: pointer;
+  }
+  /* So that very large text cannot push the summary away. */
+  .table th:nth-child(2) button {
+    min-width: 200px;
   }
   .table th button:hover {
     text-decoration: underline;

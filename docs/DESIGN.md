@@ -23,13 +23,13 @@ This file says how our screens look and behave, so that every new screen feels l
 
 | Screen | Theme |
 | --- | --- |
-| Login, New ticket, My tickets | Resident, for everybody |
+| Login, New ticket, My tickets / My own tickets | Resident, for everybody |
 | Tickets / All tickets, Members | Committee |
 | One ticket | Committee for the people who work on it, resident for the person who only sent it |
 
 So a committee member's own ticket for another role opens in the resident theme, with the same information a resident gets. Each side has a link to the other: "My own tickets" and "Committee tickets".
 
-The theme also sets `color-scheme`, so that scroll bars and select lists match. While a ticket loads, the theme stays as it was.
+The theme also sets `color-scheme`, so that scroll bars and select lists match. While a ticket loads, the theme stays as it was. The page starts dark, because it does not know yet who is logged in. So the committee sees a short dark moment after a reload.
 
 ## Colours
 
@@ -151,7 +151,7 @@ Text that can run over several lines has a line height of 1.5. Numbers and dates
 **Committee**
 
 - **Side menu** of `216px` on the left, as high as the screen, then the content over the full width, with `24px 28px` around it.
-- **Space** between blocks is `16px`, between panels on a ticket `20px`. The side panel of a ticket is `300px` wide. Inside a panel it is `14px 16px`.
+- **Space** between blocks is `16px`, between panels on a ticket `20px`. The side panel of a ticket is `300px` wide. Inside a panel it is `16px`.
 - **Corners:** `4px` everywhere, status label `3px`.
 
 | Screen width | What changes |
@@ -226,6 +226,7 @@ The words are **New, Under review, Acting, Postponed, Rejected, Closed**. A stat
 - In a text box, Enter starts a new line. Only the button sends.
 - A text box holds 2,000 characters. From 1,800 on, a line below it says "1850 of 2000 characters".
 - When sending fails, the text stays in the box.
+- A text that is not sent stays while somebody looks at other pages, and when the session ends. Sending it, "Log out" and a reload clear it.
 
 ## Login page
 
@@ -233,7 +234,7 @@ One panel: the app name, the title "Log in", one sentence, and Google's button. 
 
 ## Resident screens
 
-Top bar with the email address and "Log out", then the app name, then two page links: **New ticket** and **My tickets**. A committee member also gets "Committee tickets".
+Top bar with the email address and "Log out", then the app name, then two page links: **New ticket** and **My tickets**. A committee member has "My own tickets" in place of "My tickets", and also "Committee tickets".
 
 ### New ticket
 
@@ -250,7 +251,7 @@ No status, no summary, no words from the AI, and no promise about when an answer
 
 ### My tickets
 
-A list, newest first. Each row is one link: status, the start of what the resident wrote (at most 140 characters), then a muted line with the number and the last change. "Last change" counts replies and status changes. It must not move when the committee sends the ticket to another role, because residents do not see that.
+For the committee, this page is called "My own tickets", also in the menu. A list, newest first. Each row is one link: status, the start of what the resident wrote (at most 140 characters), then a muted line with the number and the last change. "Last change" counts replies and status changes. It must not move when the committee sends the ticket to another role, because residents do not see that.
 
 ### One ticket
 
@@ -268,7 +269,7 @@ One panel with an `<ol>`, oldest first. There are no sides and no bubbles.
 
 ## Committee screens
 
-The page is called "All tickets" for an admin, and "Tickets for the Secretary" for a committee member.
+The list is called "All tickets" for an admin, and "Tickets for the Secretary" for a committee member. It has only the tickets that the person works on. Their own tickets for another role are under "My own tickets".
 
 ### Side menu
 
@@ -286,7 +287,7 @@ A row of buttons above the table: **All open, New, Under review, Acting, Postpon
 - Pressing one filters the table. It has `aria-pressed`, and the group is called "Status".
 - The chosen one has the `--accent-soft` fill **and** a line of `3px` in `--accent` at the bottom.
 - "All open" is chosen at the start. It is everything except Rejected and Closed.
-- The numbers count all tickets the person may see. The other filters do not change them.
+- The numbers count all tickets of the list. The other filters do not change them.
 - Below 1080px the word and the number are on one line, and there are two or more per row.
 
 ### Filters
@@ -299,7 +300,8 @@ Search, Priority, Type, Responsible (admin only), Received, then "Clear filters"
 - The filters, the order and the page are in the address, so "Back" from a ticket and a reload keep them ([ADR-021](ADR.md#adr-021-filter-the-list-in-the-browser-and-keep-the-filters-in-the-address)).
 - **The search text is never in the address**, because it can be the name of a person. It stays while somebody looks at a ticket, and a reload clears it.
 - The link to the list in the menu starts without filters.
-- Below 1080px, only Search, "Sort by" and a "Filters" button are visible. The button has `aria-expanded` and opens the rest. It says how many are on: "Filters (2)".
+- Below 1080px, only Search, "Sort by" and a "Filters" button are visible. The button has `aria-expanded` and opens the rest. It says how many are on: "Filters (2)". The search does not count.
+- "Clear filters" also clears the search. It does not change the status or the order.
 
 ### Ticket table
 
@@ -308,19 +310,20 @@ Columns: **No., Summary, Type, Priority, Status, Responsible (admin only), Resid
 - A real `<table>` with a hidden `<caption>` and `<th scope="col">`.
 - Rows are at least `44px` high, the head `40px`, with `8px` left and right in each cell.
 - The link is the summary, and only that. The row is not clickable, but it gets `--row-hover`.
-- The summary takes the free space and ends in "…" when it is too long. The email address stops at `150px`. The full text is on the ticket page.
+- The summary takes the free space and ends in "…" when it is too long. The email address stops at `150px`. The whole address and the whole summary are on the ticket page.
 - A ticket without a summary shows the start of the original text.
 - Every heading is a button that sorts. The sorted column shows ▲ or ▼ and has `aria-sort`. The other columns have no `aria-sort`. A heading is underlined on hover.
 - Newest first at the start. The first click on Priority shows high first.
 - Dates look like "27 Dec, 09:12". From another year, they are "27 Dec 2025". The `<time>` element has the full date.
 - 12 tickets per page, with "Previous" and "Next" in a `<nav aria-label="Table pages">`.
+- With very large text, the table scrolls sideways inside its box, and the summary keeps `200px`.
 - The box around the table cuts off what sticks out, so the focus ring inside it uses `outline-offset: -2px`. The same is true for the status counts.
 
 **Below 1080px** the same table becomes a list of blocks. The summary is on top, over as many lines as it needs. The rest follows below, with a word where the value alone is not clear: "No. 38", "Low priority", "For: Secretary", "Received 27 Dec, 09:12". The table head is hidden, so "Sort by" does its job. The elements get `role="table"`, `rowgroup`, `row` and `cell`, because some browsers forget them when CSS changes the layout.
 
 ### Committee ticket page
 
-"Back to tickets", then the title "#38 Minutes of the December meeting are missing", then three panels. The order in the HTML is card, side panel, history. On a wide screen the side panel is on the right. Below 1080px it comes between the card and the history, so nobody scrolls past a long history to change the status.
+"Back to tickets", then the title "#38 Minutes of the December meeting are missing", then three panels. The title stops after 140 characters, because the card has the whole summary. The order in the HTML is card, side panel, history. On a wide screen the side panel is on the right. Below 1080px it comes between the card and the history, so nobody scrolls past a long history to change the status.
 
 **Side panel** ("Change this ticket"): Status, Responsible, "Save changes". Below that the priority, tone, resident and time received, as a `<dl>`.
 
@@ -342,14 +345,14 @@ Every screen that loads or sends something needs all of these.
 | State | What we do |
 | --- | --- |
 | Empty | One muted sentence that says what to do next. "You have no tickets yet. Write one under New ticket." |
-| Nothing found | "No tickets match these filters. Clear the filters or choose another status." |
+| Nothing found | "No tickets match these filters. Clear the filters or choose another status." When the whole list is empty: "There are no tickets here yet." |
 | Loading | One muted sentence in the place of the content: "Loading tickets". No moving dots. |
 | Sending, saving | The button says "Sending" or "Saving" and cannot be pressed again |
 | It worked | A line next to the button says "Reply sent." or "Changes saved.". It is muted for a resident and green for the committee. When the page changes, the green message is above the title of the new page. |
 | Error | `--error` text next to the control that failed, or in the place of the content. No pop-ups. |
 | Limit reached | "You cannot send more tickets today. Please try again tomorrow." The text stays in the box. |
 | No such page | The title "Page not found" and one sentence. The page links stay. |
-| No such ticket | "This ticket does not exist." The same text when the person may not see it. |
+| No such ticket | "This ticket does not exist, or you cannot see it any more." The same text when the person may not see it. |
 | Cannot be used | The control fades and the cursor changes |
 | Session ended | The login comes back, and the user's work is kept |
 
@@ -387,3 +390,4 @@ We follow WCAG 2.2, level AA.
 The code does not follow this file in these places yet. Fix them when you next touch the file.
 
 - On the Members page, buttons that cannot be used are still `disabled`, not `aria-disabled`, and they do not say "Saving".
+- On the Members page, the focus is lost after "Save role", "Remove" and "Cancel", and no message says that it worked.

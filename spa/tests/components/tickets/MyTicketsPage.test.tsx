@@ -8,7 +8,7 @@ import { fakeClient, handlerTicket, senderTicket } from "../../fakes";
 
 function setup(tickets: SavedTicket[], list = vi.fn().mockResolvedValue(tickets)) {
   const onSessionEnded = vi.fn();
-  render(<MyTicketsPage client={fakeClient({ list })} onSessionEnded={onSessionEnded} />);
+  render(<MyTicketsPage title="My tickets" client={fakeClient({ list })} onSessionEnded={onSessionEnded} />);
   return { onSessionEnded, user: userEvent.setup() };
 }
 

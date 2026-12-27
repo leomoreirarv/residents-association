@@ -292,6 +292,7 @@ def test_a_value_that_is_missing_stays_as_it_is(log_in, ben):
         {"status": "new", "responsible": "secretary"},
         {"status": "acting", "responsible": "resident"},
         {"status": "done"},
+        {"status": "acting", "role": "secretary"},
     ],
 )
 def test_when_one_value_is_wrong_nothing_changes(log_in, ben, values):

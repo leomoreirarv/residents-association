@@ -1,5 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { TicketApiError, type SavedTicketsClient } from "../../../src/api/ticketClient";
 import TicketPage from "../../../src/components/tickets/TicketPage";
@@ -13,17 +14,26 @@ function setup(
 ) {
   const client = fakeClient({ open: vi.fn().mockResolvedValue(detail), ...overrides });
   const onLeave = vi.fn();
-  render(
-    <TicketPage
-      id={1}
-      client={client}
-      isAdmin={isAdmin}
-      listHref="/tickets?status=acting"
-      onView={vi.fn()}
-      onLeave={onLeave}
-      onSessionEnded={vi.fn()}
-    />,
-  );
+  // Made once, as in App. A new onView would load the ticket again.
+  const onView = vi.fn();
+  const onSessionEnded = vi.fn();
+  function Page() {
+    const [replyText, setReplyText] = useState("");
+    return (
+      <TicketPage
+        id={1}
+        client={client}
+        isAdmin={isAdmin}
+        replyText={replyText}
+        onReplyChange={setReplyText}
+        listHref="/tickets?status=acting"
+        onView={onView}
+        onLeave={onLeave}
+        onSessionEnded={onSessionEnded}
+      />
+    );
+  }
+  render(<Page />);
   return { client, onLeave, user: userEvent.setup() };
 }
 

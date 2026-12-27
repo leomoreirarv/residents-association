@@ -92,7 +92,7 @@ Every layer is tested with fakes. No test needs a running API.
 | --- | --- |
 | `/` | New ticket. For the committee, a typed `/` goes to `/tickets`. |
 | `/tickets` | "My tickets" for a resident, the table for the committee. The filters are after the `?`. |
-| `/my-tickets` | "My tickets" for the committee, who can send tickets too |
+| `/my-tickets` | "My own tickets" for the committee, who can send tickets too |
 | `/tickets/12` | One ticket |
 | `/people` | "Members", only for an admin |
 
