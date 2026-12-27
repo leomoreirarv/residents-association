@@ -70,12 +70,12 @@ class TokenBudget:
         # +1 is the ticket that is asking.
         own = (self._in_flight[user] + 1) * RESERVED_PER_TICKET
         if self._store.total_for(day, user) + own > self._daily_limit_per_user:
-            logger.warning("Daily token limit of one person reached: rejected a ticket")
-            raise DailyLimitReached("You reached your daily limit. Please try again tomorrow.")
+            logger.warning("Daily token limit of one person reached: a ticket stays unsorted")
+            raise DailyLimitReached("This person has no tokens left today.")
         everyone = (self._in_flight.total() + 1) * RESERVED_PER_TICKET
         if self._store.total(day) + everyone > self._daily_limit:
-            logger.warning("Daily token limit of everybody reached: rejected a ticket")
-            raise DailyLimitReached("The daily limit is reached. Please try again tomorrow.")
+            logger.warning("Daily token limit of everybody reached: a ticket stays unsorted")
+            raise DailyLimitReached("Nobody has tokens left today.")
 
     def _report(self, usage: TokenUsage, total: int) -> None:
         # No user here: it is an email address. The usage report shows who used what.

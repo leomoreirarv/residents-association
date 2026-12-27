@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import type { SavedTicketsClient } from "../../api/ticketClient";
 import { navigate } from "../../lib/router";
-import { isLoggedOut, ticketErrorMessage } from "../../lib/ticketErrors";
+import { isLoggedOut, isNotFound, ticketErrorMessage } from "../../lib/ticketErrors";
 import type { TicketDetail } from "../../types";
 import LoadError from "../LoadError";
-import Loading from "../Loading";
 import PageTitle from "../PageTitle";
+import StatusLine from "../StatusLine";
 import HandlerTicketView from "./HandlerTicketView";
 import SenderTicketView from "./SenderTicketView";
 import StatusBadge from "./StatusBadge";
@@ -20,7 +20,7 @@ interface Props {
 /** One ticket. The API decides which of the two views this person gets. */
 export default function TicketPage({ id, client, onSessionEnded }: Props) {
   const [detail, setDetail] = useState<TicketDetail>();
-  const [loadError, setLoadError] = useState<string>();
+  const [loadError, setLoadError] = useState<unknown>();
 
   /** Shared by loading and every form. Rethrows, so that each form shows its own error. */
   const run = useCallback(
@@ -43,7 +43,7 @@ export default function TicketPage({ id, client, onSessionEnded }: Props) {
     try {
       await run(client.open(id));
     } catch (cause) {
-      setLoadError(ticketErrorMessage(cause));
+      setLoadError(cause);
     }
   }, [client, id, run]);
 
@@ -58,8 +58,13 @@ export default function TicketPage({ id, client, onSessionEnded }: Props) {
         {detail && <StatusBadge status={detail.ticket.status} />}
       </header>
 
-      <Loading text={!detail && !loadError && "Loading the ticket"} />
-      {loadError && <LoadError message={loadError} onRetry={load} />}
+      <StatusLine text={!detail && !loadError && "Loading the ticket"} />
+      {loadError !== undefined && (
+        <LoadError
+          message={ticketErrorMessage(loadError)}
+          onRetry={isNotFound(loadError) ? undefined : load}
+        />
+      )}
 
       {detail?.view === "sender" && (
         <SenderTicketView detail={detail} onReply={(text) => run(client.reply(id, text))} />

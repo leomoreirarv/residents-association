@@ -144,3 +144,17 @@ def test_each_request_is_logged_with_status_and_duration(store, caplog):
     messages = [r.getMessage() for r in caplog.records]
     assert any("POST /ticket" in m and "200" in m and " ms" in m for m in messages)
     assert not any("Water in the car park" in m for m in messages)
+
+
+def test_a_crash_answers_500_and_logs_the_place_but_not_the_message(store, caplog, monkeypatch):
+    def crash(*_args):
+        raise RuntimeError("Water in flat 4")
+
+    monkeypatch.setattr(store, "add", crash)
+
+    response = client_for(store, StubClassifier()).post("/ticket", json={"text": "Hi"})
+
+    assert (response.status_code, response.json()) == (500, {"detail": "Something went wrong."})
+    assert "POST /ticket crashed: RuntimeError at " in caplog.text
+    assert "crash" in caplog.text and "submit" in caplog.text
+    assert "Water in flat 4" not in caplog.text

@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useAction } from "../../hooks/useAction";
+import StatusLine from "../StatusLine";
 import SubmitButton from "../SubmitButton";
 import TextBox from "../TextBox";
 
@@ -10,7 +11,12 @@ interface Props {
 
 export default function ReplyForm({ hint, onSend }: Props) {
   const [text, setText] = useState("");
-  const { busy, error, start } = useAction();
+  const { busy, error, done, start, clearDone } = useAction();
+
+  function change(next: string): void {
+    setText(next);
+    clearDone();
+  }
 
   async function submit(event: FormEvent): Promise<void> {
     event.preventDefault();
@@ -23,7 +29,7 @@ export default function ReplyForm({ hint, onSend }: Props) {
       <label htmlFor="reply-text" className="form__label">
         Write a reply
       </label>
-      <TextBox id="reply-text" rows={3} value={text} busy={busy} onChange={setText} />
+      <TextBox id="reply-text" rows={3} value={text} busy={busy} onChange={change} />
       {hint && <p className="hint">{hint}</p>}
       {error && (
         <p className="error" role="alert">
@@ -35,6 +41,7 @@ export default function ReplyForm({ hint, onSend }: Props) {
           Send reply
         </SubmitButton>
       </div>
+      <StatusLine text={done && "Reply sent."} />
     </form>
   );
 }

@@ -77,10 +77,11 @@ describe("addresses", () => {
   });
 
   it.each([treasurer, admin])("the committee starts on its tickets (%o)", async (user) => {
-    setup(user, { list: vi.fn().mockResolvedValue([handlerTicket()]) });
+    const { client } = setup(user, { list: vi.fn().mockResolvedValue([handlerTicket()]) });
 
     expect(await title(/ickets$/)).toBeVisible();
     expect(window.location.pathname).toBe("/tickets");
+    expect(client.list).toHaveBeenCalledOnce();
   });
 
   it("the committee can still open the form", async () => {

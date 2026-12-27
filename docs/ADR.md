@@ -31,8 +31,8 @@ An ADR (Architecture Decision Record) says what we decided, why, and what it cos
 | [013](#adr-013-named-committee-roles-with-the-same-rights) | Named committee roles with the same rights | Accepted, "the same rights" is superseded by 016, "sees the role" by 019 |
 | [014](#adr-014-ticket-statuses-and-who-can-change-them) | Ticket statuses, and who can change them | Accepted, "the committee can choose" is superseded by 016, "not who changed it" by 017 |
 | [015](#adr-015-an-admin-permission-and-a-members-page) | An admin permission and a Members page | Accepted, "no access to tickets" is superseded by 016 |
-| [016](#adr-016-each-role-handles-its-own-tickets-and-an-admin-handles-all) | Each role handles its own tickets, and an admin handles all | Accepted, not merged yet |
-| [017](#adr-017-a-history-of-status-changes-and-forwards) | A history of status changes and forwards | Accepted, not merged yet |
+| [016](#adr-016-each-role-handles-its-own-tickets-and-an-admin-handles-all) | Each role handles its own tickets, and an admin handles all | Accepted |
+| [017](#adr-017-a-history-of-status-changes-and-forwards) | A history of status changes and forwards | Accepted |
 | [018](#adr-018-save-a-ticket-first-sort-it-after-the-answer) | Save a ticket first, sort it after the answer | Accepted, not merged yet |
 | [019](#adr-019-the-sender-gets-a-different-answer-than-the-committee) | The sender gets a different answer than the committee | Accepted, not merged yet |
 | [020](#adr-020-real-addresses-and-the-api-under-api) | Real addresses, and the API under /api | Accepted, not merged yet |
@@ -311,7 +311,7 @@ Still open: [how long to keep tickets](#not-decided-yet).
 ## ADR-016: Each role handles its own tickets, and an admin handles all
 
 - **Date:** 2026-12-27
-- **Status:** Accepted, not merged yet. Replaces "the same rights" in ADR-013 and "no access to tickets" in ADR-015.
+- **Status:** Accepted. Merged on 2026-12-27 in #12. Replaces "the same rights" in ADR-013 and "no access to tickets" in ADR-015.
 
 **Context:** With ADR-013, every committee member saw every ticket, so nobody knew which ones were theirs. An admin with the resident role saw only their own.
 
@@ -344,7 +344,7 @@ An admin with the resident role signs their work as "Admin". "Resident" would lo
 ## ADR-017: A history of status changes and forwards
 
 - **Date:** 2026-12-27
-- **Status:** Accepted, not merged yet. Replaces "not who changed it or the older statuses" in ADR-014.
+- **Status:** Accepted. Merged on 2026-12-27 in #12. Replaces "not who changed it or the older statuses" in ADR-014.
 
 **Context:** Tickets now move between roles. The committee needs to know who did what, and residents want to follow the progress.
 

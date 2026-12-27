@@ -3,8 +3,8 @@ import type { SavedTicketsClient } from "../../api/ticketClient";
 import { isLoggedOut, ticketErrorMessage } from "../../lib/ticketErrors";
 import type { SavedTicket } from "../../types";
 import LoadError from "../LoadError";
-import Loading from "../Loading";
 import PageTitle from "../PageTitle";
+import StatusLine from "../StatusLine";
 import MyTicketList from "./MyTicketList";
 import TicketList from "./TicketList";
 import "./tickets.css";
@@ -37,7 +37,7 @@ export default function TicketsPage({ title, client, committee, onSessionEnded }
   return (
     <div className="page">
       <PageTitle title={title} />
-      <Loading text={!tickets && !error && "Loading tickets"} />
+      <StatusLine text={!tickets && !error && "Loading tickets"} />
       {error && <LoadError message={error} onRetry={load} />}
       {tickets && (committee ? <TicketList tickets={tickets} /> : <MyTicketList tickets={tickets} />)}
     </div>

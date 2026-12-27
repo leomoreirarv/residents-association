@@ -72,6 +72,10 @@ describe("the sender", () => {
     expect((await entries())[1]).toHaveTextContent("The second.");
     expect(box).toHaveValue("");
     expect(screen.getByRole("button", { name: "Send reply" })).toHaveFocus();
+    expect(screen.getByText("Reply sent.")).toHaveAttribute("role", "status");
+
+    await user.type(box, "M");
+    expect(screen.queryByText("Reply sent.")).not.toBeInTheDocument();
   });
 
   it("keeps the text when the session ended", async () => {
@@ -92,20 +96,26 @@ describe("the sender", () => {
     setup(senderDetail(), { open });
 
     expect(await screen.findByRole("alert")).toHaveTextContent("This ticket does not exist.");
+    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
   });
 });
 
 describe("the committee", () => {
   it("sees the card, the text and who replied", async () => {
     const admin = { ...question, author: { ...question.author, role: "resident", asAdmin: true } };
-    setup(handlerDetail({}, [question, admin as HandlerMessage]));
+    const resident = {
+      ...question,
+      author: { email: "ben@example.com", role: "resident", asAdmin: false },
+    };
+    setup(handlerDetail({}, [question, admin, resident] as HandlerMessage[]));
 
     expect(await screen.findByRole("heading", { name: "Urgent" })).toBeInTheDocument();
     expect(screen.getByText("Water leak.")).toBeInTheDocument();
-    const [sent, first, second] = await entries();
+    const [sent, first, second, third] = await entries();
     expect(sent).toHaveTextContent(/^ben@example.com sent the ticket/);
     expect(first).toHaveTextContent(/^Secretary · sam@example.com replied/);
     expect(second).toHaveTextContent(/^Admin · sam@example.com replied/);
+    expect(third).toHaveTextContent(/^ben@example.com replied/);
   });
 
   it("offers no form that the API does not allow", async () => {
@@ -139,6 +149,12 @@ describe("the committee", () => {
 
     expect(setStatus).toHaveBeenCalledWith(1, "postponed");
     expect(await screen.findByText("Postponed", { selector: ".status" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save status" })).toHaveFocus();
+    expect(select).toHaveValue("postponed");
+    expect(screen.getByText("Status saved.")).toHaveAttribute("role", "status");
+
+    await user.selectOptions(select, "Closed");
+    expect(screen.queryByText("Status saved.")).not.toBeInTheDocument();
   });
 
   it("lets an admin give a ticket that is not sorted to a role", async () => {
@@ -154,6 +170,7 @@ describe("the committee", () => {
 
     expect(forward).toHaveBeenCalledWith(1, "secretary");
     expect(await screen.findByText("Secretary", { selector: ".badge" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
     expect(screen.queryByLabelText("Responsible")).not.toBeInTheDocument();
   });
 

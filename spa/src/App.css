@@ -37,3 +37,9 @@
   background: var(--accent-soft);
   border-color: var(--accent);
 }
+/* High contrast mode removes the fill and picks its own line colours. */
+@media (forced-colors: active) {
+  .app__nav [aria-current] {
+    border: 3px solid Highlight;
+  }
+}

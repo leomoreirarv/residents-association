@@ -23,6 +23,7 @@ from app.domain.errors import (
     TicketNotFound,
     TooManyTickets,
 )
+from app.logging_config import places
 
 logger = logging.getLogger(__name__)
 
@@ -58,9 +59,17 @@ def create_app(
         started = time.perf_counter()
         try:
             response = await call_next(request)
-        except Exception:
-            logger.exception("%s %s crashed", request.method, request.url.path)
-            raise
+        except Exception as error:
+            # Not raised again: the server would log the message of the error, and that can
+            # hold what somebody wrote.
+            logger.error(
+                "%s %s crashed: %s at %s",
+                request.method,
+                request.url.path,
+                type(error).__name__,
+                places(error),
+            )
+            response = JSONResponse(status_code=500, content={"detail": "Something went wrong."})
         elapsed_ms = round((time.perf_counter() - started) * 1000)
         logger.info(
             "%s %s -> %d in %d ms",

@@ -79,7 +79,7 @@ def test_one_user_at_the_limit_does_not_block_the_others():
     budget = budget_of(1_000_000, per_user=RESERVED_PER_TICKET)
     spend(budget, 1, user="ana")
 
-    with pytest.raises(DailyLimitReached, match="your daily limit"):
+    with pytest.raises(DailyLimitReached, match="This person"):
         spend(budget, 1, user="ana")
 
     spend(budget, 1, user="ben")
@@ -98,5 +98,5 @@ def test_the_limit_for_everybody_adds_up_all_users():
     spend(budget, 1000, user="ana")
     spend(budget, 1, user="ben")
 
-    with pytest.raises(DailyLimitReached, match="The daily limit"):
+    with pytest.raises(DailyLimitReached, match="Nobody"):
         spend(budget, 1, user="cleo")

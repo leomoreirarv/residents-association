@@ -54,7 +54,7 @@ The gradient (`--accent` to `--accent-2`) is only for the logo and the main butt
 
 Do not use red or amber for anything that is not a warning. A badge uses its colour three ways: 12% for the fill, 30 to 35% for the line, and a lighter version for the text.
 
-**Contrast:** normal text needs at least 4.5:1 against its background (WCAG AA). Today `--text` has 15:1 and `--muted` 5.9:1 on a panel, and every badge has at least 6.8:1. The line of a field, the focus ring and the mark of a chosen item need 3:1. `--field-line` has 3.4:1 or more. Check any new pair.
+**Contrast:** normal text needs at least 4.5:1 against its background (WCAG AA). Today `--text` has 15:1 on a panel, `--muted` has 5.4:1 or more everywhere, and every badge has at least 6.8:1. The line of a field, the focus ring and the mark of a chosen item need 3:1. `--field-line` has 3.4:1 or more. Check any new pair.
 
 ## Text
 
@@ -71,6 +71,8 @@ We use the system font, so there is nothing to download. Sizes are in `rem`, so 
 | `0.8rem`, capitals, spaced | Card type |
 
 Never go below `0.8rem`. Show what people typed with their own line breaks (`white-space: pre-wrap`), and let long words break (`overflow-wrap: anywhere`).
+
+Dates look like "27 Dec, 09:12". From another year, they are "27 Dec 2025".
 
 Text that can run over several lines has a line height of 1.5 or a little more.
 
@@ -93,8 +95,8 @@ Reuse these. The files are in [`spa/src/components`](../spa/src/components).
 | Main button | The one main action on a screen | Class `button-main`. Gradient with dark text. At most one per screen. |
 | Secondary button | Other actions, like "Log out" | Class `button`. No fill, thin border. The border turns `--accent` on hover. |
 | Link | Everything that opens another page | `Link`, a real `<a href>`, so it can open in a new tab. Also when it looks like a button or a row. |
-| Page links | The pages at the top | Links that look like secondary buttons. The current one has the `--accent-soft` fill, an `--accent` line and `aria-current="page"`. |
-| `PageTitle` | The `h1` of every page | Takes the focus after a link, and sets the title of the browser tab |
+| Page links | The pages at the top | Links that look like secondary buttons. The current one has the `--accent-soft` fill, an `--accent` line and `aria-current="page"`. On one ticket, the link to the list keeps this look, with `aria-current="true"`. |
+| `PageTitle` | The `h1` of every page | Takes the focus after a link, after "Try again" and after a login, and sets the title of the browser tab |
 | `TextBox` | A text of several lines | `--surface` with a `--field-line` border. Always with a visible label above it. |
 | `SubmitButton` | The button that sends a form | See "Forms and saving" |
 | Text field | One short text, like an email address | Looks like a select, same class. Always with a visible label. |
@@ -104,13 +106,13 @@ Reuse these. The files are in [`spa/src/components`](../spa/src/components).
 | `TicketCardShell` | Every ticket, only for the committee | See below |
 | `Timeline` | What happened to a ticket | See below |
 | Badge | Priority, tone, responsible person | Short text from [`labels.ts`](../spa/src/lib/labels.ts) |
-| Google button | Login only | Google draws it. We only choose its dark theme and size. |
+| Google button | Login only | Google draws it. We only choose its dark theme and size. It is `40px` high, a little less than our own buttons. |
 
 ### Ticket cards
 
 Every card has the same parts in the same order: **type, summary, badges**. The badges are always priority, tone, responsible person. Only the colour of the left line and the title changes with the type.
 
-An unknown type shows the fallback card: a dashed grey line and the title "Ticket". A ticket that is not sorted looks the same, with the title "Not sorted".
+A ticket that is not sorted has a dashed grey line and the title "Not sorted". It has only the badge for the responsible person, which says "Nobody responsible yet" until an admin picks a role.
 
 A new card type needs a colour in the table above, then the steps in the [SPA README](../spa/README.md#cards-the-generative-ui-part).
 
@@ -125,6 +127,10 @@ The words are **New, Under review, Acting, Postponed, Rejected, Closed**. A stat
 - In a text box, Enter starts a new line. Only the button sends.
 - A text box holds 2,000 characters. From 1,800 on, a line below it says "1850 of 2000 characters".
 - When sending fails, the text stays in the box.
+
+## Login page
+
+One panel: the app name, the title "Log in", one sentence, and Google's button. An error shows below the button. After "Log out", or when the session ended, the title takes the focus.
 
 ## Resident screens
 
@@ -165,8 +171,9 @@ One panel with an `<ol>`, oldest first. There are no sides and no bubbles.
 
 These keep the dark design until the dashboard exists.
 
-- The page is "Tickets", or "All tickets" for an admin: open ones only, high priority first, then newest first. Tickets that are not sorted come before all others, with the label "Not sorted" and the start of the original text.
-- A ticket shows the card, then the forms for the role and the status that the person may use, then the same timeline and reply form as for a resident. The committee sees the role and the email address of each person. An admin with the resident role is "Admin".
+- The page links are "Tickets" ("All tickets" for an admin), then "New ticket", then "Members" for an admin.
+- The page is "Tickets", or "All tickets" for an admin: open ones only, high priority first, then newest first. Tickets that are not sorted come before all others, with the label "Not sorted" and the start of the original text. A person's own tickets that somebody else handles come last, with "Your own ticket".
+- A ticket shows the card, then the forms for the role and the status that the person may use, then a timeline and a reply form that look like those of a resident. This timeline shows only the ticket and the replies, not yet the changes of status and role. The committee sees the role and the email address of each person. An admin with the resident role is "Admin".
 - The form for the role shows only while nobody has the ticket.
 - A committee member's own ticket that somebody else handles looks like it does for a resident.
 
@@ -183,8 +190,10 @@ Every screen that loads or sends something needs all of these.
 | Empty | One muted sentence that says what to do next. "You have no tickets yet. Write one under New ticket." |
 | Loading | One muted sentence in the place of the content: "Loading tickets". No moving dots. |
 | Sending, saving | The button says "Sending" or "Saving" and cannot be pressed again |
-| It worked | The new entry shows in the timeline |
+| It worked | The new entry shows in the timeline, and a muted line says "Reply sent." |
 | Error | `--error` text next to the control that failed, or in the place of the content. No pop-ups. |
+| Limit reached | "You cannot send more tickets today. Please try again tomorrow." The text stays in the box. |
+| No such page | The title "Page not found" and one sentence. The page links stay. |
 | No such ticket | "This ticket does not exist." The same text when the person may not see it. |
 | Cannot be used | The control fades and the cursor changes |
 | Session ended | The login comes back, and the user's work is kept |
@@ -221,4 +230,4 @@ We follow WCAG 2.2, level AA.
 The code does not follow this file in these places yet. Fix them when you next touch the file.
 
 - The card and badge colours are written by hand in `cards.css`. They should be variables.
-- On the Members page, buttons that cannot be used are still `disabled`, not `aria-disabled`.
+- On the Members page, buttons that cannot be used are still `disabled`, not `aria-disabled`, and they do not say "Saving".

@@ -51,8 +51,8 @@ class Tickets:
         """Only saves. The model sorts the ticket later, see SortTickets."""
         cleaned = clean_ticket_text(text)
         now = self._now()
-        # A day starts at 00:00 UTC. Two tickets at the same moment can pass together: that
-        # is fine, because the limit only has to stop somebody from filling the disk.
+        # A day starts at 00:00 UTC. A few tickets at the same moment can pass together:
+        # that is fine, because the limit only has to stop somebody from filling the disk.
         today = now.replace(hour=0, minute=0, second=0, microsecond=0)
         if self._store.count_since(user.email, today) >= self._daily_limit_per_user:
             raise TooManyTickets(

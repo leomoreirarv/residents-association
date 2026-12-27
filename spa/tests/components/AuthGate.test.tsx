@@ -24,6 +24,7 @@ function FakeApp({ user, onSessionEnded, onUserChanged }: Session) {
   const [count, setCount] = useState(0);
   return (
     <>
+      <h1 tabIndex={-1}>App</h1>
       <button onClick={() => setCount(count + 1)}>Count {count}</button>
       <button onClick={onSessionEnded}>End session</button>
       <button onClick={onUserChanged}>Role: {user.role}</button>
@@ -55,6 +56,7 @@ describe("AuthGate", () => {
   it("shows the app after a login", async () => {
     const { auth, user } = setup();
 
+    expect(await screen.findByRole("heading", { name: "Log in" })).not.toHaveFocus();
     await logIn(user);
 
     expect(auth.logIn).toHaveBeenCalledWith("token for id-1");
@@ -89,9 +91,13 @@ describe("AuthGate", () => {
     await user.click(screen.getByRole("button", { name: "End session" }));
     expect(screen.getByText("Please log in again to continue.")).toBeVisible();
     expect(screen.getByText("Count 1")).not.toBeVisible();
+    const title = screen.getByRole("heading", { name: "Log in" });
+    expect(title).toHaveFocus();
+    expect(title).toHaveAccessibleDescription("Please log in again to continue.");
     await logIn(user);
 
     expect(await screen.findByRole("button", { name: "Count 1" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "App" })).toHaveFocus();
   });
 
   it("does not show the work to a different person", async () => {
@@ -138,6 +144,7 @@ describe("AuthGate", () => {
     await screen.findByRole("button", { name: "Sign in with Google" });
     expect(window.location.pathname).toBe("/");
     expect(document.title).toBe("Log in, Residents Association");
+    expect(screen.getByRole("heading", { name: "Log in" })).toHaveFocus();
   });
 
   it("says so when the log out failed", async () => {

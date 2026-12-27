@@ -75,6 +75,8 @@ class LangChainTicketClassifier:
     """Adapter: implements the TicketClassifier port with a LangChain runnable.
 
     Logs never contain the ticket text or the summary, because they can hold personal data.
+    The message of an error from LangChain can hold the whole answer of the model, so we log
+    only the type of the error, without a traceback.
     """
 
     def __init__(self, chain: Runnable) -> None:
@@ -93,12 +95,17 @@ class LangChainTicketClassifier:
                     card_type=output.card_type,
                 )
             except InvalidClassification as error:
-                logger.exception("Model returned an invalid classification: %s", error)
+                # Our own message. It says which rule is broken, not the text.
+                logger.error("Model returned an invalid classification: %s", error)
                 raise ClassificationFailed(
                     "The model returned an invalid result.", usage=total_usage(callback)
                 ) from error
             except Exception as error:
-                logger.exception("Model call failed (%s): %s", type(error).__name__, error)
+                logger.error(
+                    "Model call failed: %s (status_code=%s)",
+                    type(error).__name__,
+                    getattr(error, "status_code", None),
+                )
                 raise ClassificationFailed(
                     "The model call failed.", usage=total_usage(callback)
                 ) from error

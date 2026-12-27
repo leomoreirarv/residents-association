@@ -33,6 +33,10 @@ export function sendErrorMessage(error: unknown): string {
   return SEND_MESSAGES[kind] ?? MESSAGES[kind];
 }
 
+export function isNotFound(error: unknown): boolean {
+  return error instanceof TicketApiError && error.kind === "not_found";
+}
+
 export function isLoggedOut(error: unknown): boolean {
   return error instanceof TicketApiError && error.kind === "logged_out";
 }

@@ -48,7 +48,7 @@ src/
   components/AuthGate.tsx     Shows LoginPage or the app.
   components/members/         The admin area: add people, change roles, remove people
   components/tickets/         The form for a new ticket, the lists, and one ticket (for the sender or for the committee)
-  components/cards/           One card for each card type, a fallback card, and the map (index.tsx)
+  components/cards/           One card for each card type, and the map (index.tsx)
   lib/labels.ts               Text for priority, sentiment, responsible and card type
   lib/router.ts               The addresses of the pages, and moving between them
   App.tsx                     Picks the page for the address, and puts the pieces together. Gets the client from outside.
@@ -71,7 +71,7 @@ export const cardComponents = {
 ```
 
 - The API client accepts only the four known values. Any other value is an "unexpected response" error.
-- `TicketCard` still falls back to `FallbackCard` if a value is not in the map. This protects the page if you add a type in the client but forget the card.
+- If you add a type but forget its card, TypeScript reports it. A ticket that is not sorted has no type, and `TicketCard` shows "Not sorted".
 - To add a card type: add it in `types.ts` and `api/ticketClient.ts`, make a card component, and add one line to the map.
 
 Every layer is tested with fakes. No test needs a running API.

@@ -6,8 +6,8 @@ import { ROLES } from "../../lib/roles";
 import { isLoggedOut, ticketErrorMessage } from "../../lib/ticketErrors";
 import type { Role, User } from "../../types";
 import LoadError from "../LoadError";
-import Loading from "../Loading";
 import PageTitle from "../PageTitle";
+import StatusLine from "../StatusLine";
 import "../tickets/tickets.css";
 import "./members.css";
 
@@ -64,7 +64,7 @@ export default function MembersPage({
   return (
     <div className="page">
       <PageTitle title="Members" />
-      <Loading text={!members && !loadError && "Loading members"} />
+      <StatusLine text={!members && !loadError && "Loading members"} />
       {loadError && <LoadError message={loadError} onRetry={load} />}
       {members && (
         <>

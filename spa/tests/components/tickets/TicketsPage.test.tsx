@@ -86,6 +86,7 @@ describe("loading", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Cannot reach the server");
     await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
 
     expect(await screen.findByText("Water everywhere!")).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();

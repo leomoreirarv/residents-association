@@ -61,9 +61,7 @@ def sender_detail(opened: OpenTicket, user: User) -> SenderDetailResponse:
             for message in opened.messages
         ],
         history=[
-            SenderChangeResponse(
-                by=by(change.author), old=change.old, new=change.new, created_at=change.created_at
-            )
+            SenderChangeResponse(by=by(change.author), new=change.new, created_at=change.created_at)
             for change in opened.history
         ],
     )

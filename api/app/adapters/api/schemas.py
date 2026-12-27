@@ -56,7 +56,6 @@ class SenderMessageResponse(BaseModel):
 
 class SenderChangeResponse(BaseModel):
     by: Literal["you", "committee"]
-    old: TicketStatus
     new: TicketStatus
     created_at: datetime
 

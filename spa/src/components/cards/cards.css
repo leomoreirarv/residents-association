@@ -15,7 +15,6 @@
 .card[data-card-type="general"] {
   --card-accent: #5ee0b0;
 }
-.card[data-card-type="fallback"],
 .card[data-card-type="none"] {
   border-left-style: dashed;
 }

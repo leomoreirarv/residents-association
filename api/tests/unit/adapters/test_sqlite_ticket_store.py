@@ -1,5 +1,6 @@
 import sqlite3
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from itertools import product
 
@@ -249,6 +250,20 @@ def test_without_a_history_entry_the_change_is_not_saved_either(path):
         store.set_responsible(ticket.id, Responsible.TREASURER, ANA, LATER)
 
     assert store.get(ticket.id) == ticket
+
+
+def test_an_answer_for_a_ticket_that_does_not_wait_changes_nothing(path):
+    store = SqliteTicketStore(path)
+    done = add_sorted(store, "ben@example.com", "One")
+    given_up = store.add("ben@example.com", "Two", NOW)
+    store.stop_sorting(given_up.id)
+    other = replace(LEAK, summary="Something else.")
+
+    store.save_sorting(done.id, other, Responsible.SECRETARY)
+    store.save_sorting(given_up.id, other, Responsible.SECRETARY)
+
+    assert store.get(done.id) == done
+    assert store.get(given_up.id) == given_up
 
 
 OLD_VERSIONS = pytest.mark.parametrize(

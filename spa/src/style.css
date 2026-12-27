@@ -97,6 +97,9 @@ body {
   font-size: 0.8rem;
   overflow-wrap: anywhere;
 }
+.meta time {
+  white-space: nowrap;
+}
 .error {
   color: var(--error);
 }

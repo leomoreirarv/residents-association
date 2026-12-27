@@ -17,12 +17,15 @@ interface Props extends Session {
 }
 
 export default function App({ client, user, onSessionEnded, onUserChanged }: Props) {
-  const { path, visit } = useAddress();
+  const address = useAddress();
+  const { visit } = address;
   const [draft, setDraft] = useState("");
   const shared = { client, onSessionEnded };
   const committee = handlesTickets(user);
   // The committee starts on its tickets. "New ticket" has a visit, so it still opens the form.
-  const startOnTickets = committee && path === "/" && !visit;
+  const startOnTickets = committee && address.path === "/" && !visit;
+  // Used at once, so the form never shows and the title keeps its focus.
+  const path = startOnTickets ? "/tickets" : address.path;
   useLayoutEffect(() => {
     if (startOnTickets) replacePage("/tickets");
   }, [startOnTickets]);

@@ -3,6 +3,7 @@ import logging
 import pytest
 from langchain_core.language_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage
+from langchain_core.output_parsers import PydanticOutputParser
 from langchain_core.runnables import RunnableLambda
 
 from app.adapters.llm.langchain_classifier import (
@@ -146,17 +147,41 @@ def test_prompt_explains_sentiment_and_asks_for_no_reply():
     assert "reply" not in LLMTicketOutput.model_fields
 
 
-def test_failure_logs_the_original_error_with_traceback(caplog):
-    error = RuntimeError("401 invalid x-api-key")
-    caplog.set_level(logging.INFO)
+def test_failure_logs_the_type_and_the_status_but_not_the_message(caplog):
+    class AuthenticationError(Exception):
+        status_code = 401
+
+    caplog.set_level(logging.DEBUG)
 
     with pytest.raises(ClassificationFailed):
-        LangChainTicketClassifier(chain_raising(error)).classify("Secret ticket text")
+        LangChainTicketClassifier(chain_raising(AuthenticationError("Secret text"))).classify("Hi")
 
-    failures = [r for r in caplog.records if r.levelno >= logging.ERROR]
-    assert len(failures) == 1
-    assert failures[0].exc_info[1] is error
-    assert "RuntimeError" in failures[0].getMessage()
+    [failure] = [r for r in caplog.records if r.levelno >= logging.ERROR]
+    assert "AuthenticationError (status_code=401)" in failure.getMessage()
+    assert failure.exc_info is None
+    assert "Secret text" not in caplog.text
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        '{"priority": "low", "summary": "Mrs Smith in flat 4',
+        '{"priority": "Mrs Smith", "summary": "Mrs Smith in flat 4"}',
+        "I cannot help with Mrs Smith.",
+    ],
+    ids=["cut off", "wrong value", "refusal"],
+)
+def test_an_answer_that_does_not_parse_is_not_in_the_log(caplog, answer):
+    caplog.set_level(logging.DEBUG)
+    model = GenericFakeChatModel(messages=iter([AIMessage(content=answer)]))
+    parser = PydanticOutputParser(pydantic_object=LLMTicketOutput)
+    chain = RunnableLambda(lambda _inputs: "prompt") | model | parser
+
+    with pytest.raises(ClassificationFailed):
+        LangChainTicketClassifier(chain).classify("Hi")
+
+    assert "OutputParserException" in caplog.text
+    assert "Smith" not in caplog.text
 
 
 def test_invalid_model_output_is_logged_as_an_error(caplog):

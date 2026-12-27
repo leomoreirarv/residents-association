@@ -161,7 +161,7 @@ def test_the_sender_gets_exactly_these_fields(log_in, ben):
     ticket_fields = {"view", "id", "status", "text", "created_at", "updated_at"}
     assert set(detail["ticket"]) == set(ben.get("/tickets").json()[0]) == ticket_fields
     assert set(detail["messages"][0]) == {"by", "text", "created_at"}
-    assert set(detail["history"][0]) == {"by", "old", "new", "created_at"}
+    assert set(detail["history"][0]) == {"by", "new", "created_at"}
 
 
 def test_only_an_admin_and_the_sender_see_a_ticket_that_is_not_sorted(log_in, model):
@@ -298,7 +298,7 @@ def test_the_sender_sees_only_status_changes_and_no_names(log_in, ben):
     after = ben.get("/tickets/1").json()
 
     [change] = after["history"]
-    assert (change["old"], change["new"]) == ("new", "acting")
+    assert change["new"] == "acting"
     assert change["by"] == "committee"
     # The time of the last change must not give the forward away.
     assert after["ticket"]["updated_at"] == before["ticket"]["updated_at"]
